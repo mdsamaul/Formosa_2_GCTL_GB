@@ -2,46 +2,69 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace GCTL.Data.Models;
 
 public partial class HrmAtdShift
 {
     public decimal AutoId { get; set; }
-
+    public string ShiftTypeId { get; set; }
     public string ShiftCode { get; set; }
-
     public string ShiftName { get; set; }
-
     public string ShiftShortName { get; set; }
-
-    public DateTime ShiftStartTime { get; set; }
-
-    public DateTime ShiftEndTime { get; set; }
-
-    public DateTime LateTime { get; set; }
-
-    public DateTime AbsentTime { get; set; }
-
-    public DateTime Wef { get; set; }
-
     public string Remarks { get; set; }
+    public string IsActive { get; set; } = "Yes";
+
+    [NotMapped]
+    public bool? IsActiveBool
+    {
+        get => IsActive == "Yes" || IsActive == "1" || IsActive == "Active" || IsActive == "True";
+        set => IsActive = (value == true) ? "Yes" : "No";
+    }
 
     public string Luser { get; set; }
-
-    public DateTime? Ldate { get; set; }
-
+    public DateTime? EntryDate { get; set; }
     public string Lip { get; set; }
-
     public string Lmac { get; set; }
-
     public DateTime? ModifyDate { get; set; }
 
-    public string ShiftTypeId { get; set; }
+    [NotMapped]
+    public DateTime? Ldate
+    {
+        get => EntryDate;
+        set => EntryDate = value;
+    }
 
-    public DateTime LunchInTime { get; set; }
-
+    // Legacy unmapped properties (now stored in HRM_ATD_ShiftDetails)
+    [NotMapped]
+    public DateTime Wef { get; set; }
+    [NotMapped]
+    public DateTime ShiftStartTime { get; set; }
+    [NotMapped]
+    public DateTime ShiftEndTime { get; set; }
+    [NotMapped]
+    public DateTime LateTime { get; set; }
+    [NotMapped]
+    public DateTime AbsentTime { get; set; }
+    [NotMapped]
     public DateTime LunchOutTime { get; set; }
-
+    [NotMapped]
+    public DateTime LunchInTime { get; set; }
+    [NotMapped]
     public decimal LunchBreakHour { get; set; }
+    [NotMapped]
+    public string EarlyLeaveTime { get; set; }
+    [NotMapped]
+    public bool? IsCrossMidnight { get; set; }
+    [NotMapped]
+    public string CompanyIds { get; set; }
+    [NotMapped]
+    public string BranchIds { get; set; }
+    [NotMapped]
+    public string DepartmentIds { get; set; }
+    [NotMapped]
+    public string EmployeeIds { get; set; }
+    [NotMapped]
+    public string OvertimeRuleId { get; set; }
 }

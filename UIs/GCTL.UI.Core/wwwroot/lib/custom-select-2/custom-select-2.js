@@ -141,8 +141,24 @@
                 }
             });
 
-            this.$input.on('focus click', function () {
+            this.$input.on('focus', function () {
                 self._openPanelFull();
+                if (!self.isMulti && this.value) {
+                    var inp = this;
+                    setTimeout(function () {
+                        try { inp.select(); } catch (e) { }
+                    }, 0);
+                }
+            });
+
+            this.$input.on('click', function () {
+                self._openPanelFull();
+                if (!self.isMulti && this.value && document.activeElement === this) {
+                    var inp = this;
+                    if (inp.selectionStart === inp.selectionEnd) {
+                        try { inp.select(); } catch (e) { }
+                    }
+                }
             });
 
             this.$input.on('input', function () {
@@ -169,6 +185,44 @@
 
             $(document).on('click.' + this._id, function (e) {
                 if (!$(e.target).closest(self.$wrapper).length) {
+                    self._closePanel();
+                }
+            });
+
+            this.$wrapper.on('focusout.' + this._id, function (e) {
+                setTimeout(function () {
+                    var active = document.activeElement;
+                    if (!active || !$(active).closest(self.$wrapper).length) {
+                        self._closePanel();
+                    }
+                }, 120);
+            });
+
+            this.$input.on('keydown.' + this._id, function (e) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (!self.$wrapper.hasClass('open')) {
+                        self._openPanelFull();
+                    }
+                    var $opts = self.$list.find('.custom-dd-option:visible');
+                    if (!$opts.length) return;
+                    var $cur = $opts.filter('.kbd-hl');
+                    var idx = $cur.length ? $opts.index($cur) : -1;
+                    var nextIdx = e.key === 'ArrowDown'
+                        ? (idx + 1) % $opts.length
+                        : (idx - 1 + $opts.length) % $opts.length;
+                    $opts.removeClass('kbd-hl');
+                    var $target = $opts.eq(nextIdx).addClass('kbd-hl');
+                    if ($target[0] && typeof $target[0].scrollIntoView === 'function') {
+                        $target[0].scrollIntoView({ block: 'nearest' });
+                    }
+                } else if (e.key === ' ' && self.isMulti && !self.$input.val()) {
+                    var $hl = self.$list.find('.custom-dd-option.kbd-hl:visible');
+                    if ($hl.length) {
+                        e.preventDefault();
+                        $hl.trigger('click');
+                    }
+                } else if (e.key === 'Escape') {
                     self._closePanel();
                 }
             });
@@ -218,6 +272,7 @@
 
         _openPanelFull() {
             if (this.$wrapper.hasClass('disabled')) return;
+            $('.custom-dd-wrapper.open').not(this.$wrapper).removeClass('open');
             this.$wrapper.addClass('open');
             var $row = this.$wrapper.closest('.vch-ln-row, tr, [data-row-container]');
             $('.vch-ln-row, tr, [data-row-container]').not($row).removeClass('has-open-dd');
@@ -235,6 +290,7 @@
 
         _openPanel() {
             if (this.$wrapper.hasClass('disabled')) return;
+            $('.custom-dd-wrapper.open').not(this.$wrapper).removeClass('open');
             this.$wrapper.addClass('open');
             var $row = this.$wrapper.closest('.vch-ln-row, tr, [data-row-container]');
             $('.vch-ln-row, tr, [data-row-container]').not($row).removeClass('has-open-dd');
@@ -717,6 +773,7 @@
             if (!item || !item.id || String(item.id).trim() === '') return;
             if (this.selected.indexOf(item.id) === -1) this.selected.push(item.id);
             this._renderTags();
+            this._updateClearState();
         }
 
         _selectAll(items) {

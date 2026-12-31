@@ -247,6 +247,7 @@ namespace GCTL.Framework.Extensions
 
 
             services.AddScoped<IMenuTabService, MenuTabService>();
+            services.AddScoped<GCTL.Service.HrmAtdShifts.IHrmAtdShiftService, GCTL.Service.HrmAtdShifts.HrmAtdShiftService>();
 
             //services.AddScoped<IJobService, JobService>();
             services.AddScoped<IBillService, BillService>();

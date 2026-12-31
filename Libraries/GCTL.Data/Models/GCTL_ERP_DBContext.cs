@@ -183,6 +183,12 @@ public partial class GCTL_ERP_DBContext : DbContext
 
     public virtual DbSet<HrmAtdShift> HrmAtdShifts { get; set; }
 
+    public virtual DbSet<HrmAtdShiftDetails> HrmAtdShiftDetails { get; set; }
+
+    public virtual DbSet<HrmDefOvertimeRule> HrmDefOvertimeRules { get; set; }
+
+    public virtual DbSet<HrmDefShiftType> HrmDefShiftTypes { get; set; }
+
     public virtual DbSet<HrmClientInfo> HrmClientInfos { get; set; }
 
     public virtual DbSet<HrmDefBloodGroup> HrmDefBloodGroups { get; set; }
@@ -3922,16 +3928,121 @@ public partial class GCTL_ERP_DBContext : DbContext
 
         modelBuilder.Entity<HrmAtdShift>(entity =>
         {
-            entity.HasKey(e => e.AutoId).HasName("PK__HRM_ATD___385EFE482423D0E1");
+            entity.HasKey(e => e.ShiftCode);
 
             entity.ToTable("HRM_ATD_Shift");
+
+            entity.Property(e => e.ShiftCode).HasMaxLength(50);
+            entity.Property(e => e.AutoId)
+                .ValueGeneratedOnAdd()
+                .HasColumnType("numeric(18, 0)")
+                .HasColumnName("autoId");
+            entity.Property(e => e.IsActive)
+                .HasMaxLength(10)
+                .HasDefaultValue("Yes");
+            entity.Property(e => e.EntryDate)
+                .HasColumnType("smalldatetime")
+                .HasColumnName("EntryDate");
+            entity.Property(e => e.Lip)
+                .HasMaxLength(50)
+                .HasColumnName("LIP");
+            entity.Property(e => e.Lmac)
+                .HasMaxLength(50)
+                .HasColumnName("LMAC");
+            entity.Property(e => e.Luser)
+                .HasMaxLength(50)
+                .HasColumnName("LUser");
+            entity.Property(e => e.ModifyDate).HasColumnType("smalldatetime");
+            entity.Property(e => e.Remarks).HasMaxLength(500);
+            entity.Property(e => e.ShiftName).HasMaxLength(150);
+            entity.Property(e => e.ShiftShortName).HasMaxLength(250);
+            entity.Property(e => e.ShiftTypeId)
+                .HasMaxLength(50)
+                .HasColumnName("ShiftTypeID");
+        });
+
+        modelBuilder.Entity<HrmAtdShiftDetails>(entity =>
+        {
+            entity.HasKey(e => e.AutoId);
+
+            entity.ToTable("HRM_ATD_ShiftDetails");
+
+            entity.Property(e => e.AutoId)
+                .ValueGeneratedOnAdd()
+                .HasColumnType("decimal(18, 0)")
+                .HasColumnName("AutoId");
+            entity.Property(e => e.ShiftDetailCode).HasMaxLength(50);
+            entity.Property(e => e.ShiftCode)
+                .IsRequired()
+                .HasMaxLength(50);
+            entity.Property(e => e.ShiftStartTime).HasColumnType("datetime");
+            entity.Property(e => e.ShiftEndTime).HasColumnType("datetime");
+            entity.Property(e => e.LateTime).HasColumnType("datetime");
+            entity.Property(e => e.AbsentTime).HasColumnType("datetime");
+            entity.Property(e => e.LunchOutTime).HasColumnType("datetime");
+            entity.Property(e => e.LunchInTime).HasColumnType("datetime");
+            entity.Property(e => e.LunchBreakHour).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.EarlyLeaveTime).HasMaxLength(50);
+            entity.Property(e => e.OvertimeRuleId)
+                .HasMaxLength(50)
+                .HasColumnName("OvertimeRuleID");
+            entity.Property(e => e.OtGraceTime).HasColumnName("OTGraceTime");
+            entity.Property(e => e.MaxOtPerDay)
+                .HasColumnType("decimal(18, 2)")
+                .HasColumnName("MaxOTPerDay");
+            entity.Property(e => e.MinOtMinutes).HasColumnName("MinOTMinutes");
+            entity.Property(e => e.WeeklyOffOtRule)
+                .HasMaxLength(100)
+                .HasColumnName("WeeklyOffOTRule");
+            entity.Property(e => e.HolidayOtRule)
+                .HasMaxLength(100)
+                .HasColumnName("HolidayOTRule");
+            entity.Property(e => e.Wef)
+                .HasColumnType("datetime")
+                .HasColumnName("WEF");
+            entity.Property(e => e.Remarks).HasMaxLength(500);
+            entity.Property(e => e.Luser)
+                .HasMaxLength(50)
+                .HasColumnName("LUser");
+            entity.Property(e => e.EntryDate).HasColumnType("smalldatetime");
+            entity.Property(e => e.Lip)
+                .HasMaxLength(50)
+                .HasColumnName("LIP");
+            entity.Property(e => e.Lmac)
+                .HasMaxLength(50)
+                .HasColumnName("LMAC");
+            entity.Property(e => e.ModifyDate).HasColumnType("smalldatetime");
+        });
+
+        modelBuilder.Entity<HrmDefOvertimeRule>(entity =>
+        {
+            entity.HasKey(e => e.AutoId);
+
+            entity.ToTable("HRM_Def_OvertimeRule");
 
             entity.Property(e => e.AutoId)
                 .ValueGeneratedOnAdd()
                 .HasColumnType("numeric(18, 0)")
                 .HasColumnName("autoId");
-            entity.Property(e => e.AbsentTime).HasColumnType("datetime");
-            entity.Property(e => e.LateTime).HasColumnType("datetime");
+            entity.Property(e => e.OvertimeRuleId)
+                .IsRequired()
+                .HasMaxLength(50)
+                .HasColumnName("OvertimeRuleID");
+            entity.Property(e => e.OvertimeRuleName).HasMaxLength(100);
+            entity.Property(e => e.OtgraceTime).HasColumnName("OTGraceTime");
+            entity.Property(e => e.MaxOtperDay)
+                .HasColumnType("decimal(18, 2)")
+                .HasColumnName("MaxOTPerDay");
+            entity.Property(e => e.MinOtminutes).HasColumnName("MinOTMinutes");
+            entity.Property(e => e.WeeklyOffOtrule)
+                .HasMaxLength(100)
+                .HasColumnName("WeeklyOffOTRule");
+            entity.Property(e => e.HolidayOtrule)
+                .HasMaxLength(100)
+                .HasColumnName("HolidayOTRule");
+            entity.Property(e => e.Luser)
+                .HasMaxLength(50)
+                .HasColumnName("LUser");
             entity.Property(e => e.Ldate)
                 .HasColumnType("smalldatetime")
                 .HasColumnName("LDate");
@@ -3941,37 +4052,38 @@ public partial class GCTL_ERP_DBContext : DbContext
             entity.Property(e => e.Lmac)
                 .HasMaxLength(50)
                 .HasColumnName("LMAC");
-            entity.Property(e => e.LunchBreakHour).HasColumnType("decimal(5, 2)");
-            entity.Property(e => e.LunchInTime)
-                .HasDefaultValue(new DateTime(1900, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified))
-                .HasColumnType("datetime");
-            entity.Property(e => e.LunchOutTime)
-                .HasDefaultValue(new DateTime(1900, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified))
-                .HasColumnType("datetime");
+            entity.Property(e => e.ModifyDate).HasColumnType("smalldatetime");
+        });
+
+        modelBuilder.Entity<HrmDefShiftType>(entity =>
+        {
+            entity.HasKey(e => e.AutoId);
+
+            entity.ToTable("HRM_Def_ShiftType");
+
+            entity.Property(e => e.AutoId)
+                .ValueGeneratedOnAdd()
+                .HasColumnType("numeric(18, 0)")
+                .HasColumnName("autoId");
+            entity.Property(e => e.ShiftTypeId)
+                .IsRequired()
+                .HasMaxLength(50)
+                .HasColumnName("ShiftTypeID");
+            entity.Property(e => e.ShiftTypeName).HasMaxLength(100);
+            entity.Property(e => e.ShortName).HasMaxLength(50);
             entity.Property(e => e.Luser)
                 .HasMaxLength(50)
                 .HasColumnName("LUser");
+            entity.Property(e => e.Ldate)
+                .HasColumnType("smalldatetime")
+                .HasColumnName("LDate");
+            entity.Property(e => e.Lip)
+                .HasMaxLength(50)
+                .HasColumnName("LIP");
+            entity.Property(e => e.Lmac)
+                .HasMaxLength(50)
+                .HasColumnName("LMAC");
             entity.Property(e => e.ModifyDate).HasColumnType("smalldatetime");
-            entity.Property(e => e.Remarks)
-                .IsRequired()
-                .HasMaxLength(500);
-            entity.Property(e => e.ShiftCode)
-                .IsRequired()
-                .HasMaxLength(50);
-            entity.Property(e => e.ShiftEndTime).HasColumnType("datetime");
-            entity.Property(e => e.ShiftName)
-                .IsRequired()
-                .HasMaxLength(50);
-            entity.Property(e => e.ShiftShortName)
-                .IsRequired()
-                .HasMaxLength(250);
-            entity.Property(e => e.ShiftStartTime).HasColumnType("datetime");
-            entity.Property(e => e.ShiftTypeId)
-                .HasMaxLength(15)
-                .HasColumnName("ShiftTypeID");
-            entity.Property(e => e.Wef)
-                .HasColumnType("datetime")
-                .HasColumnName("WEF");
         });
 
         modelBuilder.Entity<HrmClientInfo>(entity =>
