@@ -1,0 +1,1985 @@
+@model GCTL.UI.Core.ViewModels.HrmAtdShifts.HrmAtdShiftPageViewModel
+@inject GCTL.Core.Data.IRepository<GCTL.Data.Models.HrmEmployeeOfficialInfo> EmpOfficialRepo
+@inject GCTL.Core.Data.IRepository<GCTL.Data.Models.HrmEmployee> EmpRepo
+@inject GCTL.Core.Data.IRepository<GCTL.Data.Models.CoreBranch> BranchRepo
+@inject GCTL.Core.Data.IRepository<GCTL.Data.Models.HrmDefDepartment> DeptRepo
+@{
+    ViewBag.Title = "Shift Setup | HR & Payroll";
+    var companies = ViewBag.CompanyList ?? new List<object>();
+    var shiftTypes = ViewBag.ShiftTypeList ?? new List<object>();
+    var otRules = ViewBag.OvertimeRuleList ?? new List<object>();
+
+    var activeOfficialList = EmpOfficialRepo.All()
+        .Where(o => o.EmployeeStatus == "01" || o.EmployeeStatus == "Active")
+        .Select(o => new
+        {
+            empId = (o.EmployeeId ?? "").Trim(),
+            compId = (o.CompanyCode ?? "").Trim(),
+            brId = (o.BranchCode ?? "").Trim(),
+            deptId = (o.DepartmentCode ?? "").Trim()
+        })
+        .ToList();
+
+    var activeOfficialByEmp = activeOfficialList
+        .Where(o => !string.IsNullOrEmpty(o.empId))
+        .GroupBy(o => o.empId, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+    var branchCompMap = activeOfficialList
+        .Where(o => !string.IsNullOrEmpty(o.brId) && !string.IsNullOrEmpty(o.compId))
+        .GroupBy(o => o.brId, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(g => g.Key, g => g.Select(x => x.compId).Distinct().ToList(), StringComparer.OrdinalIgnoreCase);
+
+    var deptCompMap = activeOfficialList
+        .Where(o => !string.IsNullOrEmpty(o.deptId) && !string.IsNullOrEmpty(o.compId))
+        .GroupBy(o => o.deptId, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(g => g.Key, g => g.Select(x => x.compId).Distinct().ToList(), StringComparer.OrdinalIgnoreCase);
+
+    var deptBranchMap = activeOfficialList
+        .Where(o => !string.IsNullOrEmpty(o.deptId) && !string.IsNullOrEmpty(o.brId))
+        .GroupBy(o => o.deptId, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(g => g.Key, g => g.Select(x => x.brId).Distinct().ToList(), StringComparer.OrdinalIgnoreCase);
+
+    var branches = BranchRepo.All()
+        .ToList()
+        .Select(x =>
+        {
+            var bid = (x.BranchCode ?? "").Trim();
+            var compSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(x.CompanyCode)) compSet.Add(x.CompanyCode.Trim());
+            if (branchCompMap.TryGetValue(bid, out var cList))
+            {
+                foreach (var c in cList) compSet.Add(c);
+            }
+            return new
+            {
+                id = bid,
+                name = x.BranchName ?? "",
+                companyCodes = compSet.ToList()
+            };
+        })
+        .OrderBy(x => x.name)
+        .ToList();
+
+    var depts = DeptRepo.All()
+        .ToList()
+        .Select(x =>
+        {
+            var did = (x.DepartmentCode ?? "").Trim();
+            var compSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(x.CompanyCode)) compSet.Add(x.CompanyCode.Trim());
+            if (deptCompMap.TryGetValue(did, out var cList))
+            {
+                foreach (var c in cList) compSet.Add(c);
+            }
+            var brSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (deptBranchMap.TryGetValue(did, out var bList))
+            {
+                foreach (var b in bList) brSet.Add(b);
+            }
+            return new
+            {
+                id = did,
+                name = x.DepartmentName ?? "",
+                companyCodes = compSet.ToList(),
+                branchCodes = brSet.ToList()
+            };
+        })
+        .OrderBy(x => x.name)
+        .ToList();
+
+    var emps = EmpRepo.All()
+        .Select(x => new
+        {
+            id = (x.EmployeeId ?? "").Trim(),
+            firstName = x.FirstName ?? "",
+            lastName = x.LastName ?? ""
+        })
+        .ToList()
+        .Where(x => !string.IsNullOrEmpty(x.id) && activeOfficialByEmp.ContainsKey(x.id))
+        .Select(x =>
+        {
+            activeOfficialByEmp.TryGetValue(x.id, out var off);
+            return new
+            {
+                id = x.id,
+                name = (x.id + " - " + (x.firstName + " " + x.lastName).Trim()).Trim(),
+                companyCode = off?.compId ?? "",
+                branchCode = off?.brId ?? "",
+                deptCode = off?.deptId ?? ""
+            };
+        })
+        .OrderBy(x => x.id)
+        .ToList();
+}
+
+@Html.AntiForgeryToken()
+
+<style>
+:root {
+    --pri: #1d4ed8;
+    --pri-d: #1e3a8a;
+    --pri-l: #eaf0ff;
+    --bg: #f3f5f9;
+    --card: #fff;
+    --bd: #dde2ec;
+    --tx: #1f2937;
+    --mu: #6b7280;
+    --ok: #15803d;
+    --okb: #e3f6ea;
+    --no: #b91c1c;
+    --nob: #fde8e8;
+    --wa: #b45309;
+    --wab: #fff3dc;
+    --r: 10px;
+    --tpbg: #fff8dc;
+}
+
+.shift-app * { box-sizing: border-box; }
+.shift-app {
+    color: var(--tx);
+    font-family: "Segoe UI", Inter, Roboto, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+}
+.wrap { padding: 10px 15px 30px; }
+.crumb { font-size: 12px; color: var(--mu); margin-bottom: 4px; }
+.top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 16px; }
+.top h1 { margin: 0; font-size: 22px; font-weight: 700; color: var(--pri-d); flex: 1; min-width: 160px; }
+
+.btn-custom {
+    border: 1px solid var(--bd);
+    background: #fff;
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-weight: 600;
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13.5px;
+    transition: all 0.15s ease;
+    text-decoration: none !important;
+}
+.btn-custom:hover, .btn-custom:focus-visible { border-color: var(--pri); color: var(--pri); outline: 2px solid #93b4ff; outline-offset: 1px; }
+.btn-custom.p { background: var(--pri); border-color: var(--pri); color: #fff !important; }
+.btn-custom.p:hover, .btn-custom.p:focus-visible { background: var(--pri-d); border-color: var(--pri-d); color: #fff !important; }
+
+.kbd-hint {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.08);
+    color: inherit;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    font-family: Consolas, monospace;
+}
+.btn-custom.p .kbd-hint, .btn-modal.p .kbd-hint {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.in {
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: #fff;
+    width: 100%;
+    min-width: 0;
+    font-size: 13.5px;
+}
+.in:focus, .tp:focus-within { outline: 2px solid #93b4ff; border-color: var(--pri); }
+
+.card-box { background: var(--card); border: 1px solid var(--bd); border-radius: var(--r); box-shadow: 0 1px 3px rgba(16, 24, 40, .05); }
+.gsearch { width: 240px; }
+.dd { position: relative; }
+.dd .menu {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 110%;
+    background: #fff;
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+    z-index: 200;
+    min-width: 190px;
+    padding: 4px;
+}
+.dd.open .menu { display: block; }
+.menu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    background: none;
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.menu button:hover, .menu button:focus { background: var(--pri-l); outline: none; }
+
+/* KPI CARDS */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.kpi { padding: 12px 14px; border-left: 4px solid var(--c, var(--pri)); cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+.kpi:hover, .kpi:focus-visible { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0, 0, 0, .08); outline: 2px solid #93b4ff; }
+.kpi small { color: var(--mu); display: block; font-size: 12px; font-weight: 600; }
+.kpi b { font-size: 24px; color: var(--c, var(--pri-d)); }
+
+/* FILTERS */
+.filters {
+    display: grid;
+    grid-template-columns: auto repeat(6, minmax(120px, 1fr)) auto;
+    gap: 10px;
+    align-items: center;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+}
+.filters > label { font-weight: 600; color: var(--mu); white-space: nowrap; }
+
+/* Ensure target project's custom-dd-wrapper fits nicely inside filters and modal grid */
+.filters .custom-dd-wrapper,
+.modal-box .custom-dd-wrapper { width: 100% !important; min-width: 0; }
+.modal-box .custom-dd-dropdown,
+.modal-box .custom-dd-menu,
+.modal-box .custom-dd-list { z-index: 100080 !important; }
+
+.tb {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: flex-end;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--bd);
+    flex-wrap: wrap;
+}
+.tb-left { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.tb-select, .tb-search { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-bottom: 0; }
+.tb select, .tb input { width: auto; }
+.tb h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--pri-d); }
+
+/* TABLE */
+.shift-table-wrap { overflow-x: auto; overflow-y: hidden !important; }
+table.shift-table { width: 100%; border-collapse: collapse; table-layout: auto; }
+table.shift-table th {
+    background: #eef2f9;
+    color: #374151;
+    font-size: 12px;
+    text-transform: capitalize;
+    letter-spacing: .3px;
+    text-align: center;
+    vertical-align: middle;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--bd);
+    font-weight: 700;
+}
+th.th-sort { cursor: pointer; user-select: none; transition: background 0.15s ease, color 0.15s ease; white-space: nowrap; }
+th.th-sort:hover { background: #e2e8f0 !important; color: var(--pri-d) !important; }
+th.th-sort.sorted-asc, th.th-sort.sorted-desc { background: #e3ebf7 !important; color: var(--pri-d) !important; }
+th.th-sort .th-inner { display: inline-flex; align-items: center; gap: 6px; width: 100%; justify-content: center; text-align: center; }
+.sort-arrows { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; margin-left: 5px; vertical-align: middle; gap: 1px; }
+.sort-arrows .arr-u, .sort-arrows .arr-d { font-style: normal; font-size: 10px; line-height: 8px; color: #94a3b8; cursor: pointer; transition: color 0.15s ease, transform 0.15s ease; user-select: none; padding: 1px 2px; display: block; }
+.sort-arrows .arr-u:hover { color: #2563eb; transform: translateY(-1px); }
+.sort-arrows .arr-d:hover { color: #2563eb; transform: translateY(1px); }
+.sort-arrows .arr-u.active, .sort-arrows .arr-d.active { color: #1d4ed8 !important; font-weight: 900; }
+
+table.shift-table td { padding: 10px 8px; border-bottom: 1px solid #edf0f6; vertical-align: middle; font-size: 13px; }
+table.shift-table tbody tr.master-row:hover,
+table.shift-table tbody tr.master-row.kbd-row-focus { background: #f0f5ff; outline: 2px solid #93b4ff; outline-offset: -2px; }
+table.shift-table tbody tr.master-row.expanded { background: #f0f5ff; }
+.id { font-weight: 700; color: var(--pri); }
+.nm { font-weight: 600; }
+.sub { color: var(--mu); font-size: 11.5px; }
+
+/* EXPAND BUTTON & SUB-TABLE */
+.btn-expand {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #1e3a8a;
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+}
+.btn-expand:hover, .btn-expand:focus-visible { background: var(--pri-l); border-color: var(--pri); color: var(--pri); outline: 2px solid #93b4ff; }
+.btn-expand.open { background: var(--pri); border-color: var(--pri); color: #fff; }
+.btn-expand .exp-icon { display: inline-block; transition: transform 0.18s ease; font-size: 10px; }
+.btn-expand.open .exp-icon { transform: rotate(90deg); }
+
+tr.detail-expand-row > td { background: #f8fafd; padding: 12px 18px 16px 36px !important; border-bottom: 2px solid #cbd5e1; }
+.sub-card { background: #fff; border: 1px solid #dbe3f0; border-radius: 8px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); overflow: hidden; }
+.sub-card-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: #eef3fb; border-bottom: 1px solid #dbe3f0; font-weight: 700; font-size: 12.5px; color: #1e3a8a; }
+
+table.detail-sub-table { width: 100%; border-collapse: collapse; }
+table.detail-sub-table th { background: #f4f7fc; color: #475569; font-size: 11px; text-transform: capitalize; letter-spacing: 0.3px; padding: 7px 8px; border-bottom: 1px solid #e2e8f0; font-weight: 700; text-align: center; vertical-align: middle; }
+table.detail-sub-table td { padding: 8px; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; vertical-align: middle; }
+table.detail-sub-table tbody tr:last-child td { border-bottom: none; }
+table.detail-sub-table tbody tr:hover,
+table.detail-sub-table tbody tr.kbd-row-focus { background: #eef5ff; outline: 2px solid #93b4ff; outline-offset: -2px; }
+
+table.shift-table td:nth-child(1), table.shift-table td:nth-child(2), table.shift-table td:nth-child(4), table.shift-table td:nth-child(6), table.shift-table td:nth-child(7), table.shift-table td:nth-child(9), table.shift-table td.act { text-align: center !important; vertical-align: middle !important; }
+table.shift-table td.act { white-space: nowrap; }
+
+table.detail-sub-table td:nth-child(1), table.detail-sub-table td:nth-child(2), table.detail-sub-table td:nth-child(3), table.detail-sub-table td:nth-child(4), table.detail-sub-table td:nth-child(5), table.detail-sub-table td:nth-child(6), table.detail-sub-table td:nth-child(7), table.detail-sub-table td:nth-child(10), table.detail-sub-table td:nth-child(12), table.detail-sub-table td.act { text-align: center !important; vertical-align: middle !important; }
+table.detail-sub-table td.act { white-space: nowrap; }
+
+.pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
+.pill.Day { background: var(--wab); color: var(--wa); }
+.pill.Night { background: #e5e8ff; color: #3730a3; }
+.pill.Active { background: var(--okb); color: var(--ok); }
+.pill.Inactive { background: var(--nob); color: var(--no); }
+.pill.cm { background: #f3e8ff; color: #7e22ce; margin-left: 4px; }
+.pill.sched-cnt { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; cursor: pointer; }
+.pill.sched-cnt:hover { background: #dbeafe; }
+
+/* Applicable to Badges & Floating Popover */
+.appl-td { vertical-align: middle; }
+.appl-lines { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.appl-item { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 600; color: #475569; background: #f8fafc; border: 1px solid #e2e8f0; cursor: pointer; transition: all 0.15s ease; white-space: nowrap; user-select: none; line-height: 1.25; }
+.appl-item:hover { background: #eff6ff; color: #1d4ed8; border-color: #93c5fd; }
+.appl-item.has-data { color: #1e3a8a; background: #f1f5fd; border-color: #c7d7f8; }
+.appl-floating-popover { position: fixed; z-index: 999999; display: none; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22); padding: 10px 12px; width: 260px; max-height: 220px; overflow: hidden; font-size: 12px; line-height: 1.4; color: #1e293b; pointer-events: auto; }
+.appl-pop-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; margin-bottom: 6px; font-weight: 700; font-size: 11.5px; color: var(--pri-d); }
+.appl-pop-count { background: var(--pri-l); color: var(--pri); padding: 1px 6px; border-radius: 99px; font-size: 10.5px; font-weight: 700; }
+.appl-pop-body { max-height: 170px; overflow-y: auto; padding-right: 4px; }
+.appl-pop-list { margin: 0; padding: 0; list-style: none; }
+.appl-pop-list li { padding: 3px 0; display: flex; align-items: flex-start; gap: 6px; color: #334155; font-size: 12px; border-bottom: 1px dashed #f1f5f9; }
+.appl-pop-list li:last-child { border-bottom: none; }
+.appl-pop-bullet { color: var(--pri); font-weight: bold; line-height: 1; }
+.appl-pop-empty { color: #64748b; font-style: italic; padding: 6px 0; font-size: 12px; }
+
+.act { white-space: nowrap; }
+.ib { border: 1px solid var(--bd); background: #fff; border-radius: 6px; padding: 4px 9px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.1s; }
+.ib:hover, .ib:focus-visible { border-color: var(--pri); color: var(--pri); outline: 2px solid #93b4ff; }
+.ib.d:hover, .ib.d:focus-visible { border-color: var(--no); color: var(--no); }
+.ib.v:hover, .ib.v:focus-visible { border-color: #0e7490; color: #0e7490; }
+
+.foot { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; flex-wrap: wrap; gap: 8px; color: var(--mu); font-size: 13px; }
+.pg button { border: 1px solid var(--bd); background: #fff; padding: 5px 11px; margin-left: 3px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.pg button.on { background: var(--pri); color: #fff; border-color: var(--pri); }
+.pg button:disabled { opacity: .45; cursor: default; }
+.empty { text-align: center; padding: 24px; color: var(--mu); }
+
+/* MODAL OVERLAY */
+.ov { display: none; position: fixed; inset: 0; background: rgba(15, 25, 40, .6); z-index: 99999; padding: 20px; overflow-y: auto; }
+.ov.ov-detail { z-index: 100050; background: rgba(15, 23, 42, .68); }
+.ov.ov-delete { z-index: 100120; background: rgba(15, 23, 42, .72); }
+.ov.open { display: flex !important; align-items: center !important; justify-content: center !important; }
+
+.modal-box { background: #fff; border-radius: 12px; width: 100%; max-width: 1020px; margin: auto !important; max-height: calc(100vh - 40px); display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0, 0, 0, .3); }
+.modal-box.detail-modal-box { width: 100%; max-width: 900px; }
+.modal-box.delete-modal-box { width: 100%; max-width: 450px; }
+.modal-box.pdf-preview-box { width: 100%; max-width: 1120px; }
+.modal-box.kbd-help-box { width: 100%; max-width: 680px; }
+
+.flatpickr-calendar { z-index: 100099 !important; }
+.modal-box input.custom-datepicker,
+.modal-box .flatpickr-input,
+.modal-box input.form-control.input {
+    height: 38px !important;
+    padding: 0 34px 0 12px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    font-size: 13.5px !important;
+    color: #1e293b !important;
+    background: #fff !important;
+    width: 100% !important;
+    box-shadow: none !important;
+}
+.modal-box input.custom-datepicker:focus,
+.modal-box .flatpickr-input:focus { border-color: #1f3a5f !important; outline: 2px solid rgba(31, 58, 95, .25) !important; }
+
+.mh { display: flex; justify-content: space-between; align-items: center; padding: 15px 22px; background: #1f3a5f; color: #fff; border-radius: 12px 12px 0 0; flex-shrink: 0; }
+.mh.mh-detail { background: #0f4c75; }
+.mh.mh-delete { background: #991b1b; }
+.mh h3 { margin: 0; font-size: 18px; color: #fff; font-weight: 700; }
+.mh > button[aria-label="Close"] { background: none; border: 0; color: #fff; font-size: 26px; cursor: pointer; line-height: 1; }
+.mh .btn-custom { background: #ffffff !important; color: #1e293b !important; border: 1px solid #cbd5e1 !important; font-size: 12.5px !important; padding: 6px 12px !important; line-height: 1.3 !important; }
+.mh .btn-custom:hover, .mh .btn-custom:focus-visible { background: #eaf0ff !important; color: #1d4ed8 !important; border-color: #93c5fd !important; }
+
+.mb { padding: 8px 22px 16px; overflow-y: auto; flex: 1 1 auto; }
+.grid-form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.f.s2 { grid-column: span 2; }
+.f.s3 { grid-column: span 3; }
+.f.s4 { grid-column: span 4; }
+.f > label { font-size: 12px; font-weight: 600; color: #6b7a8c; margin-bottom: 0; }
+.req { color: #dc2626; font-weight: 700; }
+.shift-app .req::after { content: none !important; }
+
+.modal-box .inp { height: 38px; padding: 0 12px; border: 1px solid #e1e6ed; border-radius: 8px; background: #fff; min-width: 0; width: 100%; font-size: 13.5px; }
+.modal-box textarea.inp { height: auto; padding: 8px 12px; resize: vertical; }
+.modal-box .inp:focus { outline: 2px solid rgba(31, 58, 95, .25); border-color: #1f3a5f; }
+
+.sec-bar { display: flex; justify-content: space-between; align-items: center; margin: 16px 0 10px; border-bottom: 1px solid #e1e6ed; padding-bottom: 6px; }
+.sec { margin: 16px 0 8px; font-size: 12px; font-weight: 700; text-transform: capitalize; letter-spacing: .8px; color: #c8963e; border-bottom: 1px solid #e1e6ed; padding-bottom: 6px; }
+.sec-bar .sec { margin: 0; border-bottom: 0; padding-bottom: 0; }
+
+.mf { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px; border-top: 1px solid #e1e6ed; background: #fafbfc; border-radius: 0 0 12px 12px; flex-shrink: 0; }
+.modal-box .btn-modal { height: 38px; padding: 0 16px; border-radius: 8px; border: 1px solid #e1e6ed; background: #fff; cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.modal-box .btn-modal:focus-visible { outline: 2px solid #93b4ff; }
+.modal-box .btn-modal.p { background: #1f3a5f; border-color: #1f3a5f; color: #fff; }
+.modal-box .btn-modal.p:hover { background: #16294a; }
+.modal-box .btn-modal.d { background: #dc2626; border-color: #dc2626; color: #fff; }
+.modal-box .btn-modal.d:hover { background: #991b1b; border-color: #991b1b; }
+
+.del-body { display: flex; gap: 14px; align-items: flex-start; padding: 16px 4px 10px; }
+.del-icon { width: 42px; height: 42px; border-radius: 50%; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.del-text h4 { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: #111827; }
+.del-text p { margin: 0; font-size: 13px; color: #6b7280; line-height: 1.45; }
+.chk { display: flex; flex-direction: row; gap: 8px; align-items: center; font-weight: 600; padding-top: 18px; }
+.chk input { width: 18px; height: 18px; accent-color: #1f3a5f; cursor: pointer; }
+.err { border-color: var(--no) !important; outline: 1px solid var(--no) !important; }
+
+/* 12-HOUR TIME PICKER */
+.tp { display: inline-flex; align-items: center; gap: 2px; background: var(--tpbg); border: 1px solid #d9cfa0; border-radius: 6px; padding: 4px 6px; width: fit-content; user-select: none; }
+.tp.readonly { opacity: 0.75; pointer-events: none; }
+.tp .seg { padding: 2px 4px; border-radius: 3px; min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; cursor: default; outline: 0; font-size: 13.5px; font-weight: 600; }
+.tp .seg:focus { background: #3b6fd8; color: #fff; }
+.tp .sp { display: flex; flex-direction: column; margin-left: 5px; gap: 1px; }
+.tp .sp i { font-style: normal; width: 16px; height: 10px; background: #d8dbe3; border: 1px solid #aab; border-radius: 2px; font-size: 7px; line-height: 8px; text-align: center; cursor: pointer; }
+.tp .sp i:hover { background: #c3cdee; }
+
+.toast-box { position: fixed; right: 20px; bottom: 20px; background: #111827; color: #fff; padding: 12px 18px; border-radius: 8px; display: none; z-index: 999999; box-shadow: 0 10px 25px rgba(0, 0, 0, .3); font-weight: 500; }
+
+.kbd-shortcut-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 16px; padding: 8px 0; }
+.kbd-shortcut-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; border-bottom: 1px dashed #e2e8f0; font-size: 13px; }
+.kbd-shortcut-item kbd { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 7px; font-family: Consolas, monospace; font-size: 12px; font-weight: 700; color: #1e3a8a; }
+
+@@media(max-width: 760px) {
+    .filters { grid-template-columns: 1fr 1fr; }
+    .grid-form { grid-template-columns: 1fr 1fr; }
+    .f.s3, .f.s4, .sec { grid-column: span 2; }
+    .kbd-shortcut-grid { grid-template-columns: 1fr; }
+}
+</style>
+
+<div class="shift-app">
+    <div class="wrap">
+        <div class="crumb">HR &amp; Payroll › Attendance › Shift Setup</div>
+        <div class="top">
+            <h1>Shift Setup</h1>
+            <input class="in gsearch" id="gs" placeholder="🔍 Search shifts… (Alt+F or /)">
+            <button type="button" class="btn-custom" id="btnShortcuts" onclick="openShortcutsModal()" title="Keyboard Shortcuts (F1 or ?)">⌨ Shortcuts <span class="kbd-hint">F1</span></button>
+            <div class="dd" id="exp">
+                <button type="button" class="btn-custom" id="btnExportMenu" onclick="this.parentNode.classList.toggle('open')">⬇ Export / Report ▾</button>
+                <div class="menu">
+                    <button type="button" onclick="q('#exp')?.classList.remove('open'); previewPdfReport()">👁 PDF Preview <span class="kbd-hint">Alt+P</span></button>
+                    <button type="button" onclick="q('#exp')?.classList.remove('open'); downloadPdfReport()">📄 Download PDF</button>
+                    <button type="button" onclick="q('#exp')?.classList.remove('open'); exportExcelReport()">📊 Download Excel (.xlsx) <span class="kbd-hint">Alt+X</span></button>
+                </div>
+            </div>
+            <button type="button" class="btn-custom p" id="btnNewShift" onclick="openForm()">＋ New Shift <span class="kbd-hint">Alt+N</span></button>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpis" id="kpis"></div>
+
+        <!-- Filter Bar (Using Target Project's custom-select-2.js) -->
+        <div class="card-box filters" id="topFilterBar">
+            <label>Filter By:</label>
+            <div>
+                <select class="form-select form-select-sm custom-select-single" id="fType" data-placeholder="Shift type: All">
+                    <option value="">Shift type: All</option>
+                    @foreach (var st in ViewBag.ShiftTypeDD as SelectList ?? new SelectList(Enumerable.Empty<SelectListItem>()))
+                    {
+                        <option value="@st.Value">@st.Text</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <select class="form-select form-select-sm custom-select-multi" id="fCo" multiple data-placeholder="Company: All"></select>
+            </div>
+            <div>
+                <select class="form-select form-select-sm custom-select-multi" id="fBr" multiple data-placeholder="Branch: All"></select>
+            </div>
+            <div>
+                <select class="form-select form-select-sm custom-select-multi" id="fDp" multiple data-placeholder="Department: All"></select>
+            </div>
+            <div>
+                <select class="form-select form-select-sm custom-select-multi" id="fEmp" multiple data-placeholder="Employee: All"></select>
+            </div>
+            <div>
+                <select class="form-select form-select-sm custom-select-single" id="fSt" data-placeholder="Activity status: All">
+                    <option value="">Activity status: All</option>
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                </select>
+            </div>
+            <button type="button" class="btn-custom" id="btnResetFilters" onclick="resetF()">↺ Reset <span class="kbd-hint">Alt+R</span></button>
+        </div>
+
+        <!-- Shift List Table Card (Master + Expandable Details) -->
+        <div class="card-box">
+            <div class="tb">
+                <div class="tb-left">
+                    <h2>Shift List (Master)</h2>
+                    <label class="tb-select">
+                        Show
+                        <select class="in" id="pp" style="margin: 0 4px;">
+                            <option value="10">10</option>
+                            <option value="20">20</option>
+                            <option value="50">50</option>
+                        </select>
+                        Entries
+                    </label>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <button type="button" class="btn-custom" onclick="toggleExpandAll()" id="btnExpandAll">⊞ Expand All Details <span class="kbd-hint">Alt+E</span></button>
+                    <label class="tb-search">
+                        Search:
+                        <input class="in" id="ls" placeholder="Type to search (Alt+L)" style="width: 220px;">
+                    </label>
+                </div>
+            </div>
+            <div class="shift-table-wrap">
+                <table class="shift-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 90px;">Details</th>
+                            <th class="th-sort" data-col="id" onclick="sortBy('id')">
+                                <div class="th-inner"><span>Shift ID</span><span class="sort-arrows"><i class="arr-u active" title="Sort Ascending" onclick="event.stopPropagation(); sortBy('id', 'asc')">▲</i><i class="arr-d" title="Sort Descending" onclick="event.stopPropagation(); sortBy('id', 'desc')">▼</i></span></div>
+                            </th>
+                            <th class="th-sort" data-col="name" onclick="sortBy('name')">
+                                <div class="th-inner"><span>Shift Name</span><span class="sort-arrows"><i class="arr-u" title="Sort Ascending" onclick="event.stopPropagation(); sortBy('name', 'asc')">▲</i><i class="arr-d" title="Sort Descending" onclick="event.stopPropagation(); sortBy('name', 'desc')">▼</i></span></div>
+                            </th>
+                            <th class="th-sort" data-col="type" onclick="sortBy('type')">
+                                <div class="th-inner"><span>Shift Type</span><span class="sort-arrows"><i class="arr-u" title="Sort Ascending" onclick="event.stopPropagation(); sortBy('type', 'asc')">▲</i><i class="arr-d" title="Sort Descending" onclick="event.stopPropagation(); sortBy('type', 'desc')">▼</i></span></div>
+                            </th>
+                            <th>Description</th>
+                            <th>Timing Schedules</th>
+                            <th class="th-sort" data-col="status" onclick="sortBy('status')">
+                                <div class="th-inner"><span>Activity Status</span><span class="sort-arrows"><i class="arr-u" title="Sort Ascending" onclick="event.stopPropagation(); sortBy('status', 'asc')">▲</i><i class="arr-d" title="Sort Descending" onclick="event.stopPropagation(); sortBy('status', 'desc')">▼</i></span></div>
+                            </th>
+                            <th>Administrative Remarks</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tb"></tbody>
+                </table>
+            </div>
+            <div class="foot">
+                <span id="info"></span>
+                <span class="pg" id="pg"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 1. MASTER MODAL POPUP ===== -->
+    <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="mt">
+        <div class="modal-box">
+            <div class="mh">
+                <h3 id="mt">Add New Shift</h3>
+                <button type="button" onclick="closeForm()" aria-label="Close">×</button>
+            </div>
+            <div class="mb">
+                <div class="sec">Basic details</div>
+                <div class="grid-form">
+                    <div class="f">
+                        <label>Shift type <span class="req">*</span></label>
+                        <select class="form-select form-select-sm custom-select-single" id="type" data-placeholder="Select shift type"></select>
+                    </div>
+                    <div class="f">
+                        <label>Shift ID</label>
+                        <input class="inp" id="sid" readonly tabindex="-1" style="background-color: #f3f5f8; font-weight: 700;">
+                    </div>
+                    <div class="f s2">
+                        <label>Shift name <span class="req">*</span></label>
+                        <input class="inp" id="name" placeholder="e.g. General Day Shift">
+                    </div>
+                    <div class="f s4">
+                        <label>Description</label>
+                        <textarea class="inp" id="desc" rows="2" placeholder="Brief description of the shift (Enter = next field, Shift+Enter = new line)"></textarea>
+                    </div>
+                </div>
+
+                <div class="sec">Master Status &amp; Administrative Remarks</div>
+                <div class="grid-form">
+                    <div class="f">
+                        <label>Activity status</label>
+                        <select class="form-select form-select-sm custom-select-single" id="status" data-placeholder="Select status">
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                        </select>
+                    </div>
+                    <div class="f s3">
+                        <label>Administrative remarks</label>
+                        <input class="inp" id="rem" placeholder="Any additional administrative notes for this shift">
+                    </div>
+                </div>
+
+                <!-- DETAILS GRID SECTION INSIDE MASTER MODAL -->
+                <div class="sec-bar">
+                    <div class="sec">Shift Details (Timing, Applicable To &amp; Overtime Rules)</div>
+                    <button type="button" class="btn-custom p" id="btnAddShiftDetails" style="padding: 6px 12px; font-size: 12.5px;" onclick="openDetailModal('add')">
+                        ＋ Add Shift Details <span class="kbd-hint">Alt+D</span>
+                    </button>
+                </div>
+
+                <div class="sub-card" style="margin-top: 6px;">
+                    <div class="shift-table-wrap">
+                        <table class="detail-sub-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Detail Code</th>
+                                    <th>Start – End</th>
+                                    <th>Late</th>
+                                    <th>Absent</th>
+                                    <th>Break</th>
+                                    <th>Early Leave</th>
+                                    <th>Applicable To</th>
+                                    <th>Overtime</th>
+                                    <th>Effective From</th>
+                                    <th>Remarks</th>
+                                    <th style="width: 150px;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modalDetailsTb"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="mf">
+                <button type="button" class="btn-modal" onclick="closeForm()">Cancel <span class="kbd-hint">Esc</span></button>
+                <button type="button" class="btn-modal p" id="btnSaveMaster" onclick="save()">Save Shift <span class="kbd-hint">Ctrl+S</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 2. DETAILS MODAL POPUP ===== -->
+    <div class="ov ov-detail" id="ovDetail" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+        <div class="modal-box detail-modal-box">
+            <div class="mh mh-detail">
+                <h3 id="detailModalTitle">Add Shift Timing &amp; Rules Details</h3>
+                <button type="button" onclick="closeDetailModal()" aria-label="Close">×</button>
+            </div>
+            <div class="mb" id="detailModalBody">
+                <div class="sec">Timing &amp; attendance rules</div>
+                <div class="grid-form">
+                    <div class="f"><label>Start time <span class="req">*</span></label><div class="tp" data-tp="start"></div></div>
+                    <div class="f"><label>End time <span class="req">*</span></label><div class="tp" data-tp="end"></div></div>
+                    <div class="f"><label>Late time</label><div class="tp" data-tp="late"></div></div>
+                    <div class="f"><label>Absent time</label><div class="tp" data-tp="absent"></div></div>
+                    <div class="f"><label>Break from</label><div class="tp" data-tp="bf"></div></div>
+                    <div class="f"><label>Break to</label><div class="tp" data-tp="bt"></div></div>
+                    <div class="f"><label>Early leave before</label><div class="tp" data-tp="early"></div></div>
+                    <div class="f chk">
+                        <input type="checkbox" id="cross">
+                        <label for="cross" style="cursor: pointer;">Cross Midnight / Next Day</label>
+                    </div>
+                </div>
+
+                <div class="sec">Applicable to</div>
+                <div class="grid-form" id="appl">
+                    <div class="f">
+                        <label>Company</label>
+                        <select class="form-select form-select-sm custom-select-multi" id="ms_company" multiple data-placeholder="Select company"></select>
+                    </div>
+                    <div class="f">
+                        <label>Branch</label>
+                        <select class="form-select form-select-sm custom-select-multi" id="ms_branch" multiple data-placeholder="Select branch"></select>
+                    </div>
+                    <div class="f">
+                        <label>Department</label>
+                        <select class="form-select form-select-sm custom-select-multi" id="ms_dept" multiple data-placeholder="Select department"></select>
+                    </div>
+                    <div class="f">
+                        <label>Employee</label>
+                        <select class="form-select form-select-sm custom-select-multi" id="ms_emp" multiple data-placeholder="Select employee"></select>
+                    </div>
+                </div>
+
+                <div class="sec">Overtime rules</div>
+                <div class="grid-form">
+                    <div class="f s2">
+                        <label>Overtime rule</label>
+                        <select class="form-select form-select-sm custom-select-single" id="otRule" data-placeholder="Not Applicable">
+                            <option value="">Not Applicable</option>
+                        </select>
+                    </div>
+                    <div class="f"><label>OT start after (min)</label><input class="inp" type="number" min="0" id="otAfter" value="60"></div>
+                    <div class="f"><label>Maximum OT per day (hrs)</label><input class="inp" type="number" min="0" step="0.5" id="otMax" value="4"></div>
+                    <div class="f s2">
+                        <label>Min. OT minutes</label>
+                        <input class="inp" type="number" min="0" id="otMin" value="50">
+                        <span class="sub">e.g. 50 → 1st hour counted at 50 min, then 1 hr 50 min, 2 hr 50 min …</span>
+                    </div>
+                    <div class="f">
+                        <label>Weekly-off OT</label>
+                        <select class="form-select form-select-sm custom-select-single" id="woOT" data-placeholder="Not Applicable">
+                            <option value="Not Applicable">Not Applicable</option>
+                            <option value="Pay Overtime">Pay Overtime</option>
+                            <option value="Compensatory Leave">Compensatory Leave</option>
+                        </select>
+                    </div>
+                    <div class="f">
+                        <label>Holiday OT</label>
+                        <select class="form-select form-select-sm custom-select-single" id="hOT" data-placeholder="Not Applicable">
+                            <option value="Not Applicable">Not Applicable</option>
+                            <option value="Pay Overtime">Pay Overtime</option>
+                            <option value="Compensatory Leave">Compensatory Leave</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="sec">Effective Date &amp; Remarks</div>
+                <div class="grid-form">
+                    <div class="f">
+                        <label>Effective from date <span class="req">*</span></label>
+                        <div style="position: relative; width: 100%;">
+                            <input class="inp custom-datepicker" type="text" id="eff" placeholder="dd/mm/yyyy" autocomplete="off" />
+                            <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #64748b; font-size: 14px;">📅</span>
+                        </div>
+                    </div>
+                    <div class="f s3">
+                        <label>Remarks</label>
+                        <input class="inp" id="dRem" placeholder="Remarks for this shift timing">
+                    </div>
+                </div>
+            </div>
+            <div class="mf" id="detailModalFooter">
+                <button type="button" class="btn-modal" onclick="closeDetailModal()">Cancel <span class="kbd-hint">Esc</span></button>
+                <button type="button" class="btn-modal p" id="btnSaveDetailItem" onclick="saveDetailItem()">Save Details <span class="kbd-hint">Ctrl+S</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 3. DELETE CONFIRMATION MODAL POPUP ===== -->
+    <div class="ov ov-delete" id="ovDelete" role="dialog" aria-modal="true">
+        <div class="modal-box delete-modal-box">
+            <div class="mh mh-delete">
+                <h3 id="deleteModalTitle">Delete Confirmation</h3>
+                <button type="button" onclick="closeDeleteModal()" aria-label="Close">×</button>
+            </div>
+            <div class="mb">
+                <div class="del-body">
+                    <div class="del-icon">🗑</div>
+                    <div class="del-text">
+                        <h4 id="deleteModalHeading">Are you sure you want to delete?</h4>
+                        <p id="deleteModalMessage">This action will permanently remove the selected record.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="mf">
+                <button type="button" class="btn-modal" onclick="closeDeleteModal()">No <span class="kbd-hint">Esc</span></button>
+                <button type="button" class="btn-modal d" id="btnConfirmDelete" onclick="confirmDeleteAction()">Yes, Delete <span class="kbd-hint">Enter</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 4. PDF PREVIEW MODAL POPUP ===== -->
+    <div class="ov ov-detail" id="ovPdfPreview" role="dialog" aria-modal="true">
+        <div class="modal-box pdf-preview-box">
+            <div class="mh" style="background: #1e293b; flex-shrink: 0;">
+                <h3 id="pdfModalTitle">📄 Shift Setup Report – PDF Preview</h3>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <button type="button" class="btn-custom" style="font-size:12.5px; padding:5px 11px; color:#1e293b;" onclick="downloadPdfReport()">⬇ Download PDF</button>
+                    <button type="button" class="btn-custom" style="font-size:12.5px; padding:5px 11px; color:#1e293b;" onclick="exportExcelReport()">📊 Download Excel</button>
+                    <button type="button" onclick="closePdfPreviewModal()" aria-label="Close">×</button>
+                </div>
+            </div>
+            <div style="padding: 0; background: #525659; border-radius: 0 0 12px 12px; overflow: hidden; flex: 1 1 auto; display: flex;">
+                <iframe id="pdfPreviewFrame" style="width: 100%; height: 75vh; border: none; display: block; flex: 1 1 auto;"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 5. KEYBOARD SHORTCUTS HELP MODAL ===== -->
+    <div class="ov ov-delete" id="ovShortcuts" role="dialog" aria-modal="true">
+        <div class="modal-box kbd-help-box">
+            <div class="mh">
+                <h3>⌨ Keyboard Navigation &amp; Shortcuts</h3>
+                <button type="button" onclick="closeShortcutsModal()" aria-label="Close">×</button>
+            </div>
+            <div class="mb">
+                <div class="kbd-shortcut-grid">
+                    <div class="kbd-shortcut-item"><span>Move to Next Field (Enter-as-Tab)</span><kbd>Enter</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Move to Previous Field</span><kbd>Shift + Enter</kbd></div>
+                    <div class="kbd-shortcut-item"><span>New Shift</span><kbd>Alt + N / F2</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Save Active Form / Details</span><kbd>Ctrl + S / Alt + S</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Add Shift Details (in Modal)</span><kbd>Alt + D</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Close Active Modal</span><kbd>Esc</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Global Search</span><kbd>Alt + F / /</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Table Search</span><kbd>Alt + L</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Reset All Filters</span><kbd>Alt + R</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Expand / Collapse All</span><kbd>Alt + E</kbd></div>
+                    <div class="kbd-shortcut-item"><span>PDF Preview</span><kbd>Alt + P</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Export Excel (.xlsx)</span><kbd>Alt + X</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Navigate Table Rows</span><kbd>↑ / ↓</kbd></div>
+                    <div class="kbd-shortcut-item"><span>Expand / Edit / Delete Focused Row</span><kbd>Space / E / Del</kbd></div>
+                </div>
+            </div>
+            <div class="mf">
+                <button type="button" class="btn-modal p" onclick="closeShortcutsModal()">Got it <span class="kbd-hint">Esc</span></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-box" id="toast"></div>
+    <div class="appl-floating-popover" id="applFloatingPopover"></div>
+</div>
+
+@section Scripts {
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+<script>
+/* ===== REAL DATABASE MASTER DATA ===== */
+const DB_DATA = {
+    company: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(companies)),
+    branch: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(branches)),
+    dept: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(depts)),
+    emp: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(emps)),
+    shiftType: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(shiftTypes)),
+    otRule: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(otRules))
+};
+
+const ALL_OPT = {
+    company: (DB_DATA.company || []).map(x => ({ id: String(x.id || '').trim(), name: x.name || '' })),
+    branch: (DB_DATA.branch || []).map(x => ({ id: String(x.id || '').trim(), name: x.name || '', companyCodes: Array.isArray(x.companyCodes) ? x.companyCodes.map(c => String(c).trim()) : [] })),
+    dept: (DB_DATA.dept || []).map(x => ({ id: String(x.id || '').trim(), name: x.name || '', companyCodes: Array.isArray(x.companyCodes) ? x.companyCodes.map(c => String(c).trim()) : [], branchCodes: Array.isArray(x.branchCodes) ? x.branchCodes.map(b => String(b).trim()) : [] })),
+    emp: (DB_DATA.emp || []).map(x => ({ id: String(x.id || '').trim(), name: x.name || '', companyCode: String(x.companyCode || '').trim(), branchCode: String(x.branchCode || '').trim(), deptCode: String(x.deptCode || '').trim() }))
+};
+
+const q = s => document.querySelector(s);
+const qAll = s => [...document.querySelectorAll(s)];
+
+let shifts = [];
+let editing = null;
+let formDetails = [];
+let detailModalMode = 'add';
+let detailEditIndex = -1;
+let standaloneShiftCode = null;
+let page = 1;
+let sortCol = 'id';
+let sortDir = 'asc';
+let expandedShifts = new Set();
+let liveDashboardCounts = null;
+let applPopTimeout = null;
+
+/* ===== 12-HOUR TIME PICKER ===== */
+function buildTP(el, val) {
+    if (!el) return;
+    el.className = 'tp';
+    el.innerHTML = '<span class="seg" tabindex="0" data-k="h"></span>:<span class="seg" tabindex="0" data-k="m"></span>:<span class="seg" tabindex="0" data-k="s"></span> <span class="seg" tabindex="0" data-k="p"></span><span class="sp"><i data-d="1">▲</i><i data-d="-1">▼</i></span>';
+    el.active = 'h';
+    setTP(el, val || '12:00:00 AM');
+    const segs = [...el.querySelectorAll('.seg')];
+    segs.forEach((s, i) => {
+        s.onfocus = () => el.active = s.dataset.k;
+        s.onkeydown = e => {
+            const k = s.dataset.k;
+            if (e.key == 'ArrowUp' || e.key == 'ArrowDown') {
+                e.preventDefault();
+                bump(el, k, e.key == 'ArrowUp' ? 1 : -1);
+            } else if (e.key == 'ArrowRight' && segs[i + 1]) {
+                e.preventDefault();
+                segs[i + 1].focus();
+            } else if (e.key == 'ArrowLeft' && segs[i - 1]) {
+                e.preventDefault();
+                segs[i - 1].focus();
+            } else if (/^\d$/.test(e.key) && k != 'p') {
+                e.preventDefault();
+                const max = k == 'h' ? 12 : 59, t = el.buf && el.bk == k ? +(el.buf + e.key) : +e.key;
+                if (t <= max && !(k == 'h' && t == 0 && el.buf)) {
+                    el.v[k] = k == 'h' && t == 0 ? 12 : t;
+                    paint(el);
+                }
+                if (el.buf && el.bk == k || (+e.key > (k == 'h' ? 1 : 5))) {
+                    el.buf = '';
+                    segs[i + 1] && segs[i + 1].focus();
+                } else {
+                    el.buf = e.key;
+                    el.bk = k;
+                }
+            } else if (k == 'p' && /^[ap]$/i.test(e.key)) {
+                el.v.p = e.key.toLowerCase() == 'a' ? 'AM' : 'PM';
+                paint(el);
+            }
+        };
+        s.onwheel = e => {
+            e.preventDefault();
+            s.focus();
+            bump(el, s.dataset.k, e.deltaY < 0 ? 1 : -1);
+        };
+    });
+    el.querySelectorAll('.sp i').forEach(b => b.onclick = () => bump(el, el.active, +b.dataset.d));
+}
+
+function bump(el, k, d) {
+    const v = el.v;
+    if (k == 'h') v.h = ((v.h - 1 + d + 12) % 12) + 1;
+    else if (k == 'm') v.m = (v.m + d + 60) % 60;
+    else if (k == 's') v.s = (v.s + d + 60) % 60;
+    else v.p = v.p == 'AM' ? 'PM' : 'AM';
+    paint(el);
+}
+
+function paint(el) {
+    const p = n => String(n).padStart(2, '0');
+    el.querySelector('[data-k=h]').textContent = p(el.v.h);
+    el.querySelector('[data-k=m]').textContent = p(el.v.m);
+    el.querySelector('[data-k=s]').textContent = p(el.v.s);
+    el.querySelector('[data-k=p]').textContent = el.v.p;
+}
+
+function setTP(el, str) {
+    if (!el) return;
+    const m = (str || '').match(/(\d+):(\d+):(\d+)\s*(AM|PM)/i);
+    el.v = m ? { h: +m[1], m: +m[2], s: +m[3], p: m[4].toUpperCase() } : { h: 12, m: 0, s: 0, p: 'AM' };
+    paint(el);
+}
+
+function getTP(el) {
+    if (!el || !el.v) return '12:00:00 AM';
+    const p = n => String(n).padStart(2, '0'), v = el.v;
+    return `${p(v.h)}:${p(v.m)}:${p(v.s)} ${v.p}`;
+}
+
+const tpEl = k => q(`[data-tp=${k}]`);
+const short = t => t ? t.replace(/:00\s*(AM|PM)/i, ' $1') : '—';
+const mins = t => {
+    const m = (t || '').match(/(\d+):(\d+):?(\d*)\s*(AM|PM)/i);
+    if (!m) return 0;
+    return ((+m[1] % 12) + (m[4].toUpperCase() == 'PM' ? 12 : 0)) * 60 + +m[2];
+};
+
+function formatDateDDMMYYYY(val) {
+    if (!val || val === '-') return '';
+    const s = String(val).trim();
+    const mIso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (mIso) return `${mIso[3].padStart(2, '0')}/${mIso[2].padStart(2, '0')}/${mIso[1]}`;
+    const mSlash = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (mSlash) return `${mSlash[1].padStart(2, '0')}/${mSlash[2].padStart(2, '0')}/${mSlash[3]}`;
+    return s;
+}
+
+function toIsoDateStr(val) {
+    if (!val) return new Date().toISOString().slice(0, 10);
+    if (val instanceof Date) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    const s = String(val).trim();
+    const mIso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (mIso) return `${mIso[1]}-${mIso[2].padStart(2, '0')}-${mIso[3].padStart(2, '0')}`;
+    const mSlash = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (mSlash) return `${mSlash[3]}-${mSlash[2].padStart(2, '0')}-${mSlash[1].padStart(2, '0')}`;
+    const dt = new Date(s);
+    if (!isNaN(dt.getTime())) return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    return new Date().toISOString().slice(0, 10);
+}
+
+/* ===== TARGET PROJECT'S CUSTOM DATEPICKER ===== */
+function initEffDatePicker() {
+    if (window.custom_Datepicker && typeof window.custom_Datepicker.initAll === 'function') {
+        window.custom_Datepicker.initAll('#ovDetail input.custom-datepicker:not(.flatpickr-alt-input):not([type="hidden"])');
+    }
+}
+
+function setEffDatePickerDate(val, disabled = false) {
+    const dateStr = val ? toIsoDateStr(val) : toIsoDateStr(new Date());
+    if (typeof window.setDate === 'function') {
+        window.setDate('#eff', dateStr, disabled);
+    } else {
+        const el = q('#eff');
+        if (el) { el.value = dateStr; el.disabled = !!disabled; }
+    }
+}
+
+/* ===== TARGET PROJECT'S CUSTOM DROPDOWNS (custom-select-2.js) ===== */
+const MS = { company: [], branch: [], dept: [], emp: [] };
+const F_MS = { fCo: [], fBr: [], fDp: [], fEmp: [] };
+window.F_MS = F_MS;
+
+function getSelectMultiValues(id) {
+    const val = jQuery('#' + id).val();
+    if (Array.isArray(val)) return val.map(x => String(x).trim()).filter(Boolean);
+    if (typeof val === 'string' && val.trim()) return [val.trim()];
+    return [];
+}
+
+function populateSelectOptions(id, items, selectedVals) {
+    const $el = jQuery('#' + id);
+    if (!$el.length) return;
+    const selSet = new Set((selectedVals || []).map(x => String(x).trim()));
+    $el.empty();
+    const ph = $el.data('placeholder');
+    if (!$el.prop('multiple') && ph) {
+        $el.append(new Option(ph, '', false, !selSet.size));
+    }
+    (items || []).forEach(it => {
+        const val = String(it.id).trim();
+        $el.append(new Option(it.name || val, val, false, selSet.has(val)));
+    });
+    if (typeof window.reinitCustomDropdownById === 'function') {
+        window.reinitCustomDropdownById(id);
+    }
+}
+
+function getFilteredCascadeItems(key, compIds, brIds, deptIds) {
+    if (key === 'company') return ALL_OPT.company;
+    if (key === 'branch') {
+        if (!compIds.length) return ALL_OPT.branch;
+        return ALL_OPT.branch.filter(b => b.companyCodes.some(c => compIds.includes(c)));
+    }
+    if (key === 'dept') {
+        let list = ALL_OPT.dept;
+        if (compIds.length) list = list.filter(d => d.companyCodes.some(c => compIds.includes(c)));
+        if (brIds.length) list = list.filter(d => d.branchCodes.some(b => brIds.includes(b)));
+        return list;
+    }
+    if (key === 'emp') {
+        let list = ALL_OPT.emp;
+        if (compIds.length) list = list.filter(e => compIds.includes(e.companyCode));
+        if (brIds.length) list = list.filter(e => brIds.includes(e.branchCode));
+        if (deptIds.length) list = list.filter(e => deptIds.includes(e.deptCode));
+        return list;
+    }
+    return [];
+}
+
+function applyDetailCascade(changedKey, keepExistingSelections) {
+    if (changedKey === 'company') MS.company = keepExistingSelections ? MS.company : getSelectMultiValues('ms_company');
+    if (changedKey === 'branch') MS.branch = keepExistingSelections ? MS.branch : getSelectMultiValues('ms_branch');
+    if (changedKey === 'dept') MS.dept = keepExistingSelections ? MS.dept : getSelectMultiValues('ms_dept');
+    if (changedKey === 'emp') MS.emp = keepExistingSelections ? MS.emp : getSelectMultiValues('ms_emp');
+
+    if (changedKey === 'company') {
+        const brItems = getFilteredCascadeItems('branch', MS.company, [], []);
+        const validBr = new Set(brItems.map(x => x.id));
+        MS.branch = MS.branch.filter(id => validBr.has(id));
+        populateSelectOptions('ms_branch', brItems, MS.branch);
+    }
+    if (changedKey === 'company' || changedKey === 'branch') {
+        const dpItems = getFilteredCascadeItems('dept', MS.company, MS.branch, []);
+        const validDp = new Set(dpItems.map(x => x.id));
+        MS.dept = MS.dept.filter(id => validDp.has(id));
+        populateSelectOptions('ms_dept', dpItems, MS.dept);
+    }
+    if (changedKey === 'company' || changedKey === 'branch' || changedKey === 'dept') {
+        const emItems = getFilteredCascadeItems('emp', MS.company, MS.branch, MS.dept);
+        const validEm = new Set(emItems.map(x => x.id));
+        MS.emp = MS.emp.filter(id => validEm.has(id));
+        populateSelectOptions('ms_emp', emItems, MS.emp);
+    }
+}
+
+function applyTopFilterCascade(changedKey) {
+    F_MS.fCo = getSelectMultiValues('fCo');
+    F_MS.fBr = getSelectMultiValues('fBr');
+    F_MS.fDp = getSelectMultiValues('fDp');
+    F_MS.fEmp = getSelectMultiValues('fEmp');
+
+    if (changedKey === 'fCo') {
+        const brItems = getFilteredCascadeItems('branch', F_MS.fCo, [], []);
+        const validBr = new Set(brItems.map(x => x.id));
+        F_MS.fBr = F_MS.fBr.filter(id => validBr.has(id));
+        populateSelectOptions('fBr', brItems, F_MS.fBr);
+    }
+    if (changedKey === 'fCo' || changedKey === 'fBr') {
+        const dpItems = getFilteredCascadeItems('dept', F_MS.fCo, F_MS.fBr, []);
+        const validDp = new Set(dpItems.map(x => x.id));
+        F_MS.fDp = F_MS.fDp.filter(id => validDp.has(id));
+        populateSelectOptions('fDp', dpItems, F_MS.fDp);
+    }
+    if (changedKey === 'fCo' || changedKey === 'fBr' || changedKey === 'fDp') {
+        const emItems = getFilteredCascadeItems('emp', F_MS.fCo, F_MS.fBr, F_MS.fDp);
+        const validEm = new Set(emItems.map(x => x.id));
+        F_MS.fEmp = F_MS.fEmp.filter(id => validEm.has(id));
+        populateSelectOptions('fEmp', emItems, F_MS.fEmp);
+    }
+    page = 1;
+    render();
+}
+
+function getNameById(key, id) {
+    const cleanId = String(id).trim();
+    const list = ALL_OPT[key] || [];
+    const found = list.find(x => String(x.id).trim() === cleanId);
+    return found ? found.name : cleanId;
+}
+
+function getNamesList(key, arr) {
+    if (!Array.isArray(arr) || arr.length === 0) return [];
+    return arr.map(id => getNameById(key, id));
+}
+
+/* ===== EXPAND / SORT / HOVER POPOVER ===== */
+function toggleExpand(shiftId) {
+    const idStr = String(shiftId);
+    if (expandedShifts.has(idStr)) expandedShifts.delete(idStr);
+    else expandedShifts.add(idStr);
+    render();
+}
+window.toggleExpand = toggleExpand;
+
+function toggleExpandAll() {
+    const L = filtered();
+    const allExpanded = L.length > 0 && L.every(s => expandedShifts.has(String(s.id)));
+    if (allExpanded) expandedShifts.clear();
+    else L.forEach(s => expandedShifts.add(String(s.id)));
+    render();
+}
+window.toggleExpandAll = toggleExpandAll;
+
+function sortBy(col, forceDir) {
+    if (forceDir) { sortCol = col; sortDir = forceDir; }
+    else if (sortCol === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    else { sortCol = col; sortDir = 'asc'; }
+    page = 1;
+    render();
+}
+window.sortBy = sortBy;
+
+function renderSortHeaders() {
+    qAll('th.th-sort').forEach(th => {
+        const col = th.dataset.col;
+        th.classList.remove('sorted-asc', 'sorted-desc');
+        const up = th.querySelector('.arr-u');
+        const dn = th.querySelector('.arr-d');
+        if (up) up.classList.remove('active');
+        if (dn) dn.classList.remove('active');
+        if (col === sortCol) {
+            th.classList.add(sortDir === 'asc' ? 'sorted-asc' : 'sorted-desc');
+            if (sortDir === 'asc' && up) up.classList.add('active');
+            if (sortDir === 'desc' && dn) dn.classList.add('active');
+        }
+    });
+}
+
+function getSortVal(s, col) {
+    if (col === 'id') return Number(s.id) || String(s.id || '');
+    if (col === 'name') return (s.name || '').toLowerCase();
+    if (col === 'type') return (s.type || '').toLowerCase();
+    if (col === 'status') return (s.status || '').toLowerCase();
+    return String(s[col] || '').toLowerCase();
+}
+
+function hoverApplDetail(targetEl, sourceType, shiftIdOrIdx, detailIdx, type) {
+    clearTimeout(applPopTimeout);
+    const pop = q('#applFloatingPopover');
+    if (!pop) return;
+    let d = null;
+    if (sourceType === 'modal') d = formDetails[detailIdx];
+    else { const s = shifts.find(x => String(x.id) === String(shiftIdOrIdx)); if (s && s.details) d = s.details[detailIdx]; }
+    if (!d) return;
+
+    const mapMeta = {
+        company: { title: 'Companies', arr: d.company || [], allText: 'All Companies' },
+        branch: { title: 'Branches', arr: d.branch || [], allText: 'All Branches' },
+        dept: { title: 'Departments', arr: d.dept || [], allText: 'All Departments' },
+        emp: { title: 'Employees', arr: d.emp || [], allText: 'All Employees' }
+    };
+    const meta = mapMeta[type];
+    if (!meta) return;
+
+    const names = getNamesList(type, meta.arr);
+    const countLabel = names.length ? `${names.length}` : 'All';
+    const bodyHtml = names.length
+        ? `<ul class="appl-pop-list">${names.map(n => `<li><span class="appl-pop-bullet">•</span><span>${n}</span></li>`).join('')}</ul>`
+        : `<div class="appl-pop-empty">Applicable to ${meta.allText}</div>`;
+
+    pop.innerHTML = `<div class="appl-pop-header"><span>${meta.title}</span><span class="appl-pop-count">${countLabel}</span></div><div class="appl-pop-body">${bodyHtml}</div>`;
+    pop.style.display = 'block';
+    const rect = targetEl.getBoundingClientRect();
+    let left = rect.right + 8;
+    let top = rect.top - 10;
+    if (left + 265 > window.innerWidth) left = rect.left - 268;
+    if (left < 10) left = 10;
+    const popHeight = pop.offsetHeight || 180;
+    if (top + popHeight > window.innerHeight - 10) top = window.innerHeight - popHeight - 12;
+    if (top < 10) top = 10;
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+}
+window.hoverApplDetail = hoverApplDetail;
+
+function hideApplPopover() {
+    applPopTimeout = setTimeout(() => { const pop = q('#applFloatingPopover'); if (pop) pop.style.display = 'none'; }, 130);
+}
+window.hideApplPopover = hideApplPopover;
+
+function renderApplBadges(d, sourceType, shiftId, detailIdx) {
+    const items = [
+        { type: 'company', icon: '🏢', label: 'Company', arr: d.company || [] },
+        { type: 'branch', icon: '📍', label: 'Branch', arr: d.branch || [] },
+        { type: 'dept', icon: '🏬', label: 'Dept', arr: d.dept || [] },
+        { type: 'emp', icon: '👤', label: 'Emp', arr: d.emp || [] }
+    ];
+    return `<div class="appl-lines">${items.map(it => {
+        const cnt = it.arr.length;
+        return `<div class="appl-item ${cnt ? 'has-data' : ''}" onmouseenter="hoverApplDetail(this, '${sourceType}', '${shiftId}', ${detailIdx}, '${it.type}')" onmouseleave="hideApplPopover()">
+            <span class="appl-icon">${it.icon}</span><span>${it.label}: <b>${cnt ? cnt : 'All'}</b></span>
+        </div>`;
+    }).join('')}</div>`;
+}
+
+/* ===== DATA LOADING & FILTERING ===== */
+function loadShifts() {
+    jQuery.ajax({
+        url: '/HRMATDShifts/GetShifts',
+        type: 'GET',
+        cache: false,
+        success: function (data) {
+            shifts = Array.isArray(data) ? data : [];
+            page = 1;
+            render();
+        },
+        error: function () { toast('Failed to load shift records'); }
+    });
+}
+
+function loadDashboardCount() {
+    jQuery.ajax({
+        type: 'GET',
+        url: '/HRMATDShifts/GetDashboardCount',
+        cache: false,
+        success: function (data) {
+            if (data) { liveDashboardCounts = data; kpis(); }
+        }
+    });
+}
+
+function detailMatchesTopFilter(d) {
+    const selCo = F_MS.fCo || [], selBr = F_MS.fBr || [], selDp = F_MS.fDp || [], selEmp = F_MS.fEmp || [];
+    if (selCo.length > 0 && !(d.company || []).some(c => selCo.includes(String(c).trim()))) return false;
+    if (selBr.length > 0 && !(d.branch || []).some(b => selBr.includes(String(b).trim()))) return false;
+    if (selDp.length > 0 && !(d.dept || []).some(dp => selDp.includes(String(dp).trim()))) return false;
+    if (selEmp.length > 0 && !(d.emp || []).some(em => selEmp.includes(String(em).trim()))) return false;
+    return true;
+}
+
+function hasActiveDetailTopFilter() {
+    return (F_MS.fCo.length > 0 || F_MS.fBr.length > 0 || F_MS.fDp.length > 0 || F_MS.fEmp.length > 0);
+}
+
+function getFilteredDetails(s) {
+    const allDetails = (Array.isArray(s.details) ? s.details : []).map((d, idx) => ({ ...d, _origIdx: idx }));
+    if (!hasActiveDetailTopFilter()) return allDetails;
+    return allDetails.filter(d => detailMatchesTopFilter(d));
+}
+
+function filtered() {
+    const qSearch = ((q('#ls')?.value || '') + ' ' + (q('#gs')?.value || '')).toLowerCase().trim();
+    const fTypeVal = (jQuery('#fType').val() || '').trim();
+    const fStVal = (jQuery('#fSt').val() || '').trim();
+    const detailFilterOn = hasActiveDetailTopFilter();
+
+    const list = shifts.filter(s => {
+        if (fTypeVal && String(s.typeId).trim() !== fTypeVal && String(s.type).trim() !== fTypeVal) return false;
+        if (fStVal && String(s.status).trim() !== fStVal) return false;
+        if (detailFilterOn && getFilteredDetails(s).length === 0) return false;
+        if (qSearch) {
+            const detailNames = (s.details || []).map(d => [
+                ...getNamesList('company', d.company),
+                ...getNamesList('branch', d.branch),
+                ...getNamesList('dept', d.dept),
+                ...getNamesList('emp', d.emp)
+            ].join(' ')).join(' ');
+            const rowStr = (JSON.stringify(s) + ' ' + detailNames).toLowerCase();
+            return qSearch.split(/\s+/).every(w => rowStr.includes(w));
+        }
+        return true;
+    });
+
+    list.sort((a, b) => {
+        let va = getSortVal(a, sortCol), vb = getSortVal(b, sortCol);
+        if (typeof va === 'string' && typeof vb === 'string') {
+            const cmp = va.localeCompare(vb, undefined, { numeric: true, sensitivity: 'base' });
+            return sortDir === 'asc' ? cmp : -cmp;
+        }
+        return va < vb ? (sortDir === 'asc' ? -1 : 1) : (va > vb ? (sortDir === 'asc' ? 1 : -1) : 0);
+    });
+    return list;
+}
+
+function render() {
+    const L = filtered();
+    const pp = +(q('#pp')?.value || 10);
+    const pages = Math.max(1, Math.ceil(L.length / pp));
+    page = Math.min(page, pages);
+    const rows = L.slice((page - 1) * pp, page * pp);
+
+    const tb = q('#tb');
+    if (tb) {
+        tb.innerHTML = rows.map(s => {
+            const details = getFilteredDetails(s);
+            const isExp = expandedShifts.has(String(s.id));
+            const typeClass = (s.type || '').toLowerCase().includes('night') ? 'Night' : 'Day';
+            const statusClass = (s.status || '') === 'Active' ? 'Active' : 'Inactive';
+            const firstTimingText = details.length > 0
+                ? `${short(details[0].start)} – ${short(details[0].end)}${details.length > 1 ? ` (+${details.length - 1} more)` : ''}`
+                : 'No timing added';
+
+            const masterRowHtml = `
+                <tr class="master-row ${isExp ? 'expanded' : ''}" data-shift-id="${s.id}" tabindex="0">
+                    <td>
+                        <button type="button" class="btn-expand ${isExp ? 'open' : ''}" onclick="toggleExpand('${s.id}')" title="Expand/collapse shift details">
+                            <span class="exp-icon">▶</span><span>${details.length}</span>
+                        </button>
+                    </td>
+                    <td class="id">${s.id}</td>
+                    <td><div class="nm">${s.name || ''}</div></td>
+                    <td><span class="pill ${typeClass}">${s.type || ''}</span></td>
+                    <td>${s.desc || '<span class="sub">—</span>'}</td>
+                    <td>
+                        <span class="pill sched-cnt" onclick="toggleExpand('${s.id}')" title="View all schedules">🕒 ${details.length} Schedule${details.length === 1 ? '' : 's'}</span>
+                        <div class="sub" style="margin-top:2px;">${firstTimingText}</div>
+                    </td>
+                    <td><span class="pill ${statusClass}">${s.status || 'Active'}</span></td>
+                    <td>${s.rem || '<span class="sub">—</span>'}</td>
+                    <td class="act">
+                        <button type="button" class="ib" onclick="openForm('${s.id}')">✎ Edit</button>
+                        <button type="button" class="ib d" onclick="del('${s.id}')">🗑 Delete</button>
+                    </td>
+                </tr>`;
+
+            if (!isExp) return masterRowHtml;
+
+            const detailRowsHtml = details.length > 0
+                ? details.map((d, dispIdx) => {
+                    const origIdx = d._origIdx !== undefined ? d._origIdx : dispIdx;
+                    const dCode = d.code || d.shiftDetailCode || (s.id + String(dispIdx + 1).padStart(2, '0'));
+                    const otText = (!d.otRule || d.otRule === 'Not Applicable' || !d.otRuleId)
+                        ? '<span class="sub">Not Applicable</span>'
+                        : `<b>${d.otRule}</b><div class="sub">After ${d.otAfter || 60}m | Max ${d.otMax || 4}h | Min ${d.otMin || 50}m</div>`;
+                    return `
+                        <tr data-shift-id="${s.id}" data-detail-idx="${origIdx}" tabindex="0">
+                            <td><b>#${dispIdx + 1}</b></td>
+                            <td class="id"><b>${dCode}</b></td>
+                            <td><b>${short(d.start)} – ${short(d.end)}</b>${d.cross ? '<span class="pill cm">+1d</span>' : ''}</td>
+                            <td>${short(d.late)}</td>
+                            <td>${short(d.absent)}</td>
+                            <td>${short(d.bf)} – ${short(d.bt)}</td>
+                            <td>${short(d.early)}</td>
+                            <td class="appl-td">${renderApplBadges(d, 'main', s.id, origIdx)}</td>
+                            <td>${otText}</td>
+                            <td>${formatDateDDMMYYYY(d.eff)}</td>
+                            <td>${d.rem || '<span class="sub">—</span>'}</td>
+                            <td class="act">
+                                <button type="button" class="ib v" onclick="openStandaloneDetailModal('view', '${s.id}', ${origIdx})">👁 View</button>
+                                <button type="button" class="ib" onclick="openStandaloneDetailModal('edit', '${s.id}', ${origIdx})">✎ Edit</button>
+                                <button type="button" class="ib d" onclick="deleteStandaloneDetail('${s.id}', ${origIdx})">🗑 Delete</button>
+                            </td>
+                        </tr>`;
+                }).join('')
+                : `<tr><td colspan="12" class="empty">No timing details added for this shift yet. Click "＋ Add Shift Details" to add one.</td></tr>`;
+
+            return masterRowHtml + `
+                <tr class="detail-expand-row">
+                    <td colspan="9">
+                        <div class="sub-card">
+                            <div class="sub-card-head">
+                                <span>📋 Shift Details &amp; Timings for: ${s.name} (Shift ID: ${s.id})</span>
+                                <button type="button" class="ib" onclick="openStandaloneDetailModal('add', '${s.id}')">＋ Add Shift Details</button>
+                            </div>
+                            <div class="shift-table-wrap">
+                                <table class="detail-sub-table">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th><th>Detail Code</th><th>Start – End</th><th>Late</th><th>Absent</th><th>Break</th><th>Early Leave Before</th><th>Applicable To</th><th>Overtime Rules</th><th>Effective From</th><th>Remarks</th><th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${detailRowsHtml}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </td>
+                </tr>`;
+        }).join('') || '<tr><td colspan="9" class="empty">No shifts found</td></tr>';
+    }
+
+    const info = q('#info');
+    if (info) info.textContent = `Showing ${L.length ? (page - 1) * pp + 1 : 0} to ${Math.min(page * pp, L.length)} of ${L.length} entries`;
+
+    const pg = q('#pg');
+    if (pg) {
+        let h = `<button type="button" ${page == 1 ? 'disabled' : ''} onclick="gp(${page - 1})">Prev</button>`;
+        for (let p = 1; p <= pages; p++) {
+            if (p == 1 || p == pages || Math.abs(p - page) <= 1) h += `<button type="button" class="${p == page ? 'on' : ''}" onclick="gp(${p})">${p}</button>`;
+            else if (Math.abs(p - page) == 2) h += '<button type="button" disabled>…</button>';
+        }
+        pg.innerHTML = h + `<button type="button" ${page == pages ? 'disabled' : ''} onclick="gp(${page + 1})">Next</button>`;
+    }
+    kpis();
+    renderSortHeaders();
+}
+
+const gp = p => { page = p; render(); };
+
+function kpis() {
+    const c = f => shifts.filter(f).length;
+    const K = [
+        ['Total shifts', liveDashboardCounts?.TotalShifts ?? shifts.length, '', '#1d4ed8'],
+        ['Day shifts', liveDashboardCounts?.DayShifts ?? c(s => (s.type || '').toLowerCase().includes('day') || s.typeId == '01' || s.typeId == '1'), 'fType=01', '#b45309'],
+        ['Night shifts', liveDashboardCounts?.NightShifts ?? c(s => (s.type || '').toLowerCase().includes('night') || s.typeId == '02' || s.typeId == '2'), 'fType=02', '#3730a3'],
+        ['With overtime rules', liveDashboardCounts?.WithOvertimeRules ?? c(s => (s.details || []).some(d => d.otRuleId)), '', '#0e7490'],
+        ['Cross Midnight', liveDashboardCounts?.CrossMidnight ?? c(s => (s.details || []).some(d => d.cross)), '', '#7e22ce'],
+        ['Active', liveDashboardCounts?.Active ?? c(s => s.status === 'Active'), 'fSt=Active', '#15803d'],
+        ['Inactive', liveDashboardCounts?.Inactive ?? c(s => s.status === 'Inactive'), 'fSt=Inactive', '#b91c1c']
+    ];
+    const kpisEl = q('#kpis');
+    if (kpisEl) {
+        kpisEl.innerHTML = K.map(k => `<div class="card-box kpi" tabindex="0" role="button" style="--c:${k[3]}" onclick="kf('${k[2]}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();kf('${k[2]}');}"><small>${k[0]}</small><b>${k[1]}</b></div>`).join('');
+    }
+}
+
+function kf(x) {
+    resetF(1);
+    if (x) {
+        const [a, b] = x.split('=');
+        if (a === 'fType' && typeof window.setCustomDropdownValue === 'function') window.setCustomDropdownValue('fType', b);
+        else if (a === 'fSt' && typeof window.setCustomDropdownValue === 'function') window.setCustomDropdownValue('fSt', b);
+    }
+    page = 1;
+    render();
+}
+
+function resetF(qFlag) {
+    if (typeof window.clearCustomDropdownById === 'function') {
+        ['fType', 'fSt', 'fCo', 'fBr', 'fDp', 'fEmp'].forEach(id => window.clearCustomDropdownById(id));
+    }
+    F_MS.fCo = []; F_MS.fBr = []; F_MS.fDp = []; F_MS.fEmp = [];
+    populateSelectOptions('fCo', ALL_OPT.company, []);
+    populateSelectOptions('fBr', ALL_OPT.branch, []);
+    populateSelectOptions('fDp', ALL_OPT.dept, []);
+    populateSelectOptions('fEmp', ALL_OPT.emp, []);
+
+    if (!qFlag) {
+        if (q('#ls')) q('#ls').value = '';
+        if (q('#gs')) q('#gs').value = '';
+        page = 1;
+        render();
+    }
+}
+
+if (q('#pp')) q('#pp').onchange = () => { page = 1; render(); };
+['ls', 'gs'].forEach(i => { const el = q('#' + i); if (el) el.oninput = () => { page = 1; render(); }; });
+
+/* ===== RENDER DETAILS GRID INSIDE MASTER MODAL ===== */
+function renderModalDetailsGrid() {
+    const tb = q('#modalDetailsTb');
+    if (!tb) return;
+    if (!formDetails || formDetails.length === 0) {
+        tb.innerHTML = `<tr><td colspan="12" class="empty">No shift details added yet. Click <b>"＋ Add Shift Details"</b> above to add timing &amp; attendance rules.</td></tr>`;
+        return;
+    }
+    tb.innerHTML = formDetails.map((d, idx) => {
+        const masterShiftId = (q('#sid')?.value || '').trim();
+        const dCode = d.code || d.shiftDetailCode || (masterShiftId ? masterShiftId + String(idx + 1).padStart(2, '0') : String(idx + 1));
+        const otRuleName = d.otRuleId ? ((DB_DATA.otRule || []).find(r => String(r.id) === String(d.otRuleId))?.name || d.otRule || d.otRuleId) : 'Not Applicable';
+        const otText = (!d.otRuleId || otRuleName === 'Not Applicable') ? '<span class="sub">N/A</span>' : `<b>${otRuleName}</b><div class="sub">Max ${d.otMax || 4}h/day</div>`;
+        return `
+            <tr data-modal-detail-idx="${idx}" tabindex="0">
+                <td><b>#${idx + 1}</b></td>
+                <td class="id"><b>${dCode}</b></td>
+                <td><b>${short(d.start)} – ${short(d.end)}</b>${d.cross ? '<span class="pill cm">+1d</span>' : ''}</td>
+                <td>${short(d.late)}</td>
+                <td>${short(d.absent)}</td>
+                <td>${short(d.bf)} – ${short(d.bt)}</td>
+                <td>${short(d.early)}</td>
+                <td class="appl-td">${renderApplBadges(d, 'modal', 'modal', idx)}</td>
+                <td>${otText}</td>
+                <td>${formatDateDDMMYYYY(d.eff)}</td>
+                <td>${d.rem || '<span class="sub">—</span>'}</td>
+                <td class="act">
+                    <button type="button" class="ib v" onclick="openDetailModal('view', ${idx})">👁 View</button>
+                    <button type="button" class="ib" onclick="openDetailModal('edit', ${idx})">✎ Edit</button>
+                    <button type="button" class="ib d" onclick="removeModalDetail(${idx})">🗑 Delete</button>
+                </td>
+            </tr>`;
+    }).join('');
+}
+
+function removeModalDetail(idx) {
+    const d = formDetails[idx];
+    const timeLabel = d ? `(${short(d.start)} – ${short(d.end)})` : `#${idx + 1}`;
+    openDeleteModal('Delete Shift Detail', `Remove timing schedule ${timeLabel}?`, 'This timing row will be removed from the shift details list.', function () {
+        formDetails.splice(idx, 1);
+        renderModalDetailsGrid();
+        toast('Timing detail removed from list');
+    });
+}
+window.removeModalDetail = removeModalDetail;
+
+/* ===== MASTER MODAL ===== */
+function openForm(id) {
+    standaloneShiftCode = null;
+    editing = id ? shifts.find(x => String(x.id) == String(id)) : null;
+    if (editing) {
+        if (q('#mt')) q('#mt').textContent = 'Edit Shift – ' + editing.id;
+        const tId = editing.typeId || ((editing.type || '').toLowerCase().includes('night') ? '02' : '01');
+        if (typeof window.setCustomDropdownValue === 'function') {
+            window.setCustomDropdownValue('type', tId);
+            window.setCustomDropdownValue('status', editing.status || 'Active');
+        }
+        if (q('#sid')) q('#sid').value = editing.id;
+        if (q('#name')) q('#name').value = editing.name || '';
+        if (q('#desc')) q('#desc').value = editing.desc || '';
+        if (q('#rem')) q('#rem').value = editing.rem || '';
+        formDetails = Array.isArray(editing.details) ? editing.details.map(d => ({ ...d, company: [...(d.company || [])], branch: [...(d.branch || [])], dept: [...(d.dept || [])], emp: [...(d.emp || [])] })) : [];
+    } else {
+        if (q('#mt')) q('#mt').textContent = 'Add New Shift';
+        const firstType = (DB_DATA.shiftType && DB_DATA.shiftType[0]) ? DB_DATA.shiftType[0].id : '01';
+        if (typeof window.setCustomDropdownValue === 'function') {
+            window.setCustomDropdownValue('type', firstType);
+            window.setCustomDropdownValue('status', 'Active');
+        }
+        if (q('#sid')) q('#sid').value = '';
+        if (q('#name')) q('#name').value = '';
+        if (q('#desc')) q('#desc').value = '';
+        if (q('#rem')) q('#rem').value = '';
+        formDetails = [];
+        jQuery.get('/HRMATDShifts/GenerateNextCode', function (code) { if (q('#sid')) q('#sid').value = code || ''; });
+    }
+    renderModalDetailsGrid();
+    qAll('.err').forEach(e => e.classList.remove('err'));
+    q('#ov')?.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => q('#name')?.focus(), 60);
+}
+
+const closeForm = () => { q('#ov')?.classList.remove('open'); document.body.style.overflow = ''; };
+
+/* ===== DETAILS MODAL ===== */
+function setDetailModalReadonly(isReadonly) {
+    qAll('#detailModalBody .inp, #detailModalBody input[type="checkbox"], #detailModalBody select').forEach(el => { el.disabled = isReadonly; });
+    qAll('#detailModalBody .tp').forEach(el => el.classList.toggle('readonly', isReadonly));
+    qAll('#detailModalBody .custom-dd-wrapper').forEach(el => { el.style.pointerEvents = isReadonly ? 'none' : ''; el.style.opacity = isReadonly ? '0.78' : ''; });
+    const saveBtn = q('#btnSaveDetailItem');
+    if (saveBtn) saveBtn.style.display = isReadonly ? 'none' : 'inline-block';
+}
+
+function populateDetailModalFields(d) {
+    if (d) {
+        setTP(tpEl('start'), d.start || '09:00:00 AM');
+        setTP(tpEl('end'), d.end || '06:00:00 PM');
+        setTP(tpEl('late'), d.late || '09:15:00 AM');
+        setTP(tpEl('absent'), d.absent || '11:00:00 AM');
+        setTP(tpEl('bf'), d.bf || '01:00:00 PM');
+        setTP(tpEl('bt'), d.bt || '02:00:00 PM');
+        setTP(tpEl('early'), d.early || '05:30:00 PM');
+        if (q('#cross')) q('#cross').checked = !!d.cross;
+
+        MS.company = (Array.isArray(d.company) ? [...d.company] : []).map(x => String(x).trim());
+        MS.branch = (Array.isArray(d.branch) ? [...d.branch] : []).map(x => String(x).trim());
+        MS.dept = (Array.isArray(d.dept) ? [...d.dept] : []).map(x => String(x).trim());
+        MS.emp = (Array.isArray(d.emp) ? [...d.emp] : []).map(x => String(x).trim());
+
+        populateSelectOptions('ms_company', ALL_OPT.company, MS.company);
+        applyDetailCascade('company', true);
+
+        if (typeof window.setCustomDropdownValue === 'function') {
+            window.setCustomDropdownValue('otRule', d.otRuleId || '');
+            window.setCustomDropdownValue('woOT', d.woOT || 'Not Applicable');
+            window.setCustomDropdownValue('hOT', d.hOT || 'Not Applicable');
+        }
+        if (q('#otAfter')) q('#otAfter').value = d.otAfter ?? 60;
+        if (q('#otMax')) q('#otMax').value = d.otMax ?? 4;
+        if (q('#otMin')) q('#otMin').value = d.otMin ?? 50;
+        setEffDatePickerDate(d.eff, detailModalMode === 'view');
+        if (q('#dRem')) q('#dRem').value = d.rem || '';
+    } else {
+        setTP(tpEl('start'), '09:00:00 AM');
+        setTP(tpEl('end'), '06:00:00 PM');
+        setTP(tpEl('late'), '09:15:00 AM');
+        setTP(tpEl('absent'), '11:00:00 AM');
+        setTP(tpEl('bf'), '01:00:00 PM');
+        setTP(tpEl('bt'), '02:00:00 PM');
+        setTP(tpEl('early'), '05:30:00 PM');
+        if (q('#cross')) q('#cross').checked = false;
+
+        MS.company = []; MS.branch = []; MS.dept = []; MS.emp = [];
+        populateSelectOptions('ms_company', ALL_OPT.company, []);
+        applyDetailCascade('company', false);
+
+        if (typeof window.setCustomDropdownValue === 'function') {
+            window.setCustomDropdownValue('otRule', '');
+            window.setCustomDropdownValue('woOT', 'Not Applicable');
+            window.setCustomDropdownValue('hOT', 'Not Applicable');
+        }
+        if (q('#otAfter')) q('#otAfter').value = 60;
+        if (q('#otMax')) q('#otMax').value = 4;
+        if (q('#otMin')) q('#otMin').value = 50;
+        setEffDatePickerDate(new Date(), false);
+        if (q('#dRem')) q('#dRem').value = '';
+    }
+}
+
+function openDetailModal(mode, idx = -1) {
+    standaloneShiftCode = null;
+    detailModalMode = mode || 'add';
+    detailEditIndex = idx;
+    const d = (idx >= 0 && formDetails[idx]) ? formDetails[idx] : null;
+    populateDetailModalFields(d);
+    if (q('#detailModalTitle')) q('#detailModalTitle').textContent = mode === 'view' ? 'View Shift Timing & Rules Details' : (mode === 'edit' ? 'Edit Shift Timing & Rules Details' : 'Add Shift Timing & Rules Details');
+    setDetailModalReadonly(mode === 'view');
+    qAll('#ovDetail .err').forEach(e => e.classList.remove('err'));
+    q('#ovDetail')?.classList.add('open');
+    setTimeout(() => q('#ovDetail .tp .seg')?.focus(), 60);
+}
+window.openDetailModal = openDetailModal;
+
+function openStandaloneDetailModal(mode, shiftId, detailIdx = -1) {
+    standaloneShiftCode = String(shiftId);
+    detailModalMode = mode || 'add';
+    detailEditIndex = detailIdx;
+    const s = shifts.find(x => String(x.id) === String(shiftId));
+    const d = (s && Array.isArray(s.details) && detailIdx >= 0) ? s.details[detailIdx] : null;
+    populateDetailModalFields(d);
+    if (q('#detailModalTitle')) q('#detailModalTitle').textContent = mode === 'view' ? `View Details – Shift ${shiftId}` : (mode === 'edit' ? `Edit Details – Shift ${shiftId}` : `Add New Timing Details – Shift ${shiftId}`);
+    setDetailModalReadonly(mode === 'view');
+    qAll('#ovDetail .err').forEach(e => e.classList.remove('err'));
+    q('#ovDetail')?.classList.add('open');
+    setTimeout(() => q('#ovDetail .tp .seg')?.focus(), 60);
+}
+window.openStandaloneDetailModal = openStandaloneDetailModal;
+
+function closeDetailModal() { q('#ovDetail')?.classList.remove('open'); }
+window.closeDetailModal = closeDetailModal;
+
+function saveDetailItem() {
+    let eff = (q('#eff')?.value || '').trim();
+    if (eff) eff = toIsoDateStr(eff);
+    qAll('#ovDetail .err').forEach(e => e.classList.remove('err'));
+    if (!eff) {
+        q('#eff')?.classList.add('err');
+        return toast('Please select Effective From Date');
+    }
+
+    const startVal = getTP(tpEl('start'));
+    const endVal = getTP(tpEl('end'));
+    const isCross = q('#cross')?.checked || false;
+    if (mins(startVal) > mins(endVal) && !isCross) {
+        return toast('End time is earlier than Start time – please check "Cross Midnight / Next Day"');
+    }
+
+    let lunchBreak = 0;
+    try {
+        let diff = mins(getTP(tpEl('bt'))) - mins(getTP(tpEl('bf')));
+        if (diff < 0) diff += 1440;
+        lunchBreak = Math.round((diff / 60) * 100) / 100;
+    } catch (e) { }
+
+    const otRuleIdVal = jQuery('#otRule').val() || '';
+    const otRuleNameVal = otRuleIdVal ? ((DB_DATA.otRule || []).find(r => String(r.id) === String(otRuleIdVal))?.name || otRuleIdVal) : 'Not Applicable';
+
+    const existingObj = standaloneShiftCode
+        ? (shifts.find(x => String(x.id) === String(standaloneShiftCode))?.details?.[detailEditIndex] || null)
+        : (detailEditIndex >= 0 ? formDetails[detailEditIndex] : null);
+
+    const detailItem = {
+        autoId: existingObj ? (existingObj.autoId || 0) : 0,
+        shiftCode: standaloneShiftCode || (q('#sid')?.value || '').trim(),
+        start: startVal,
+        end: endVal,
+        late: getTP(tpEl('late')),
+        absent: getTP(tpEl('absent')),
+        bf: getTP(tpEl('bf')),
+        bt: getTP(tpEl('bt')),
+        breakHour: lunchBreak,
+        early: getTP(tpEl('early')),
+        cross: isCross,
+        company: getSelectMultiValues('ms_company'),
+        branch: getSelectMultiValues('ms_branch'),
+        dept: getSelectMultiValues('ms_dept'),
+        emp: getSelectMultiValues('ms_emp'),
+        otRuleId: otRuleIdVal,
+        otRule: otRuleNameVal,
+        otAfter: +(q('#otAfter')?.value || 60),
+        otMax: +(q('#otMax')?.value || 4),
+        otMin: +(q('#otMin')?.value || 50),
+        woOT: jQuery('#woOT').val() || 'Not Applicable',
+        hOT: jQuery('#hOT').val() || 'Not Applicable',
+        eff: eff,
+        status: 'Active',
+        rem: (q('#dRem')?.value || '').trim()
+    };
+
+    if (standaloneShiftCode) {
+        const payload = mapDetailToBackendDto(detailItem, standaloneShiftCode);
+        const token = q('input[name="__RequestVerificationToken"]')?.value || '';
+        jQuery.ajax({
+            url: '/HRMATDShifts/SaveDetail',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(payload),
+            headers: token ? { 'RequestVerificationToken': token } : {},
+            success: function (res) {
+                if (res.isSuccess) {
+                    toast(res.message || 'Shift detail saved successfully');
+                    expandedShifts.add(String(standaloneShiftCode));
+                    closeDetailModal();
+                    loadShifts();
+                    loadDashboardCount();
+                } else { toast(res.message || 'Failed to save shift detail'); }
+            },
+            error: function (xhr) { toast('Failed to save detail: ' + (xhr.responseText || xhr.statusText)); }
+        });
+        return;
+    }
+
+    if (detailModalMode === 'edit' && detailEditIndex >= 0) {
+        formDetails[detailEditIndex] = detailItem;
+        toast('Shift detail updated in list');
+    } else {
+        formDetails.push(detailItem);
+        toast('Shift detail added to list');
+    }
+    renderModalDetailsGrid();
+    closeDetailModal();
+}
+window.saveDetailItem = saveDetailItem;
+
+let pendingDeleteCallback = null;
+function openDeleteModal(title, heading, message, onConfirm) {
+    if (q('#deleteModalTitle')) q('#deleteModalTitle').textContent = title || 'Delete Confirmation';
+    if (q('#deleteModalHeading')) q('#deleteModalHeading').textContent = heading || 'Are you sure you want to delete?';
+    if (q('#deleteModalMessage')) q('#deleteModalMessage').textContent = message || 'This action will permanently remove the selected record.';
+    pendingDeleteCallback = typeof onConfirm === 'function' ? onConfirm : null;
+    q('#ovDelete')?.classList.add('open');
+    setTimeout(() => q('#btnConfirmDelete')?.focus(), 50);
+}
+window.openDeleteModal = openDeleteModal;
+
+function closeDeleteModal() { q('#ovDelete')?.classList.remove('open'); pendingDeleteCallback = null; }
+window.closeDeleteModal = closeDeleteModal;
+
+function confirmDeleteAction() { const fn = pendingDeleteCallback; closeDeleteModal(); if (typeof fn === 'function') fn(); }
+window.confirmDeleteAction = confirmDeleteAction;
+
+function openShortcutsModal() { q('#ovShortcuts')?.classList.add('open'); }
+window.openShortcutsModal = openShortcutsModal;
+function closeShortcutsModal() { q('#ovShortcuts')?.classList.remove('open'); }
+window.closeShortcutsModal = closeShortcutsModal;
+
+function deleteStandaloneDetail(shiftId, detailIdx) {
+    const s = shifts.find(x => String(x.id) === String(shiftId));
+    const d = s?.details?.[detailIdx];
+    if (!d) return;
+    openDeleteModal('Delete Shift Timing Detail', `Delete timing schedule (${short(d.start)} – ${short(d.end)})?`, `This timing schedule will be permanently deleted from Shift ${shiftId} (${s?.name || ''}).`, function () {
+        const token = q('input[name="__RequestVerificationToken"]')?.value || '';
+        jQuery.ajax({
+            url: '/HRMATDShifts/DeleteDetail',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(d.autoId),
+            headers: token ? { 'RequestVerificationToken': token } : {},
+            success: function (res) {
+                if (res.isSuccess) { toast(res.message || 'Shift detail deleted'); loadShifts(); loadDashboardCount(); }
+                else { toast(res.message || 'Failed to delete detail'); }
+            },
+            error: function (xhr) { toast('Error deleting detail: ' + (xhr.responseText || xhr.statusText)); }
+        });
+    });
+}
+window.deleteStandaloneDetail = deleteStandaloneDetail;
+
+function toIsoDateTime(dateStr, time12h) {
+    const baseDate = toIsoDateStr(dateStr);
+    const m = (time12h || '').match(/(\d+):(\d+):(\d+)\s*(AM|PM)/i);
+    if (!m) return `${baseDate}T09:00:00`;
+    let h = parseInt(m[1], 10);
+    const min = m[2].padStart(2, '0'), sec = m[3].padStart(2, '0'), ampm = m[4].toUpperCase();
+    if (ampm === 'PM' && h < 12) h += 12;
+    if (ampm === 'AM' && h === 12) h = 0;
+    return `${baseDate}T${String(h).padStart(2, '0')}:${min}:${sec}`;
+}
+
+function mapDetailToBackendDto(d, shiftCode) {
+    const effDate = toIsoDateStr(d.eff);
+    return {
+        AutoId: d.autoId || 0,
+        ShiftCode: shiftCode,
+        ShiftStartTime: toIsoDateTime(effDate, d.start),
+        ShiftEndTime: toIsoDateTime(effDate, d.end),
+        LateTime: toIsoDateTime(effDate, d.late),
+        AbsentTime: toIsoDateTime(effDate, d.absent),
+        LunchOutTime: toIsoDateTime(effDate, d.bf),
+        LunchInTime: toIsoDateTime(effDate, d.bt),
+        LunchBreakHour: d.breakHour || 0,
+        EarlyLeaveTime: d.early || '',
+        IsCrossMidnight: !!d.cross,
+        CompanyIdsList: d.company || [],
+        BranchIdsList: d.branch || [],
+        DepartmentIdsList: d.dept || [],
+        EmployeeIdsList: d.emp || [],
+        OvertimeRuleID: d.otRuleId || '',
+        OTGraceTime: d.otAfter ?? 60,
+        MaxOTPerDay: d.otMax ?? 4,
+        MinOTMinutes: d.otMin ?? 50,
+        WeeklyOffOTRule: d.woOT || 'Not Applicable',
+        HolidayOTRule: d.hOT || 'Not Applicable',
+        Wef: `${effDate}T00:00:00`,
+        IsActiveStatus: d.status || 'Active',
+        IsActive: (d.status || 'Active') === 'Active',
+        Remarks: d.rem || ''
+    };
+}
+
+function save() {
+    const sid = (q('#sid')?.value || '').trim();
+    const name = (q('#name')?.value || '').trim();
+    const bad = [['#sid', !sid], ['#name', !name]].filter(b => b[1]);
+    qAll('#ov .err').forEach(e => e.classList.remove('err'));
+    if (bad.length) { bad.forEach(b => q(b[0])?.classList.add('err')); return toast('Please fill in the required fields highlighted in red'); }
+    if (!formDetails || formDetails.length === 0) return toast('Please add at least one Shift Detail (Timing & Rules) using "＋ Add Shift Details"');
+
+    const mappedDetails = formDetails.map(d => mapDetailToBackendDto(d, sid));
+    const firstD = mappedDetails[0];
+    const statusVal = jQuery('#status').val() || 'Active';
+
+    const postData = {
+        AutoId: editing ? editing.autoId : 0,
+        ShiftCode: sid,
+        ShiftName: name,
+        ShiftShortName: q('#desc')?.value.trim() || '',
+        Description: q('#desc')?.value.trim() || '',
+        ShiftTypeId: jQuery('#type').val() || '',
+        IsActiveStatus: statusVal,
+        IsActive: statusVal === 'Active',
+        Remarks: q('#rem')?.value.trim() || '',
+        ShiftStartTime: firstD.ShiftStartTime,
+        ShiftEndTime: firstD.ShiftEndTime,
+        LateTime: firstD.LateTime,
+        AbsentTime: firstD.AbsentTime,
+        LunchOutTime: firstD.LunchOutTime,
+        LunchInTime: firstD.LunchInTime,
+        LunchBreakHour: firstD.LunchBreakHour,
+        EarlyLeaveTime: firstD.EarlyLeaveTime,
+        IsCrossMidnight: firstD.IsCrossMidnight,
+        CompanyIdsList: firstD.CompanyIdsList,
+        BranchIdsList: firstD.BranchIdsList,
+        DepartmentIdsList: firstD.DepartmentIdsList,
+        EmployeeIdsList: firstD.EmployeeIdsList,
+        OvertimeRuleID: firstD.OvertimeRuleID,
+        Wef: firstD.Wef,
+        Details: mappedDetails
+    };
+
+    const token = q('input[name="__RequestVerificationToken"]')?.value || '';
+    jQuery.ajax({
+        url: '/HRMATDShifts/Setup',
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(postData),
+        headers: token ? { 'RequestVerificationToken': token } : {},
+        success: function (res) {
+            if (res.isSuccess) {
+                toast(res.message || 'Shift saved successfully');
+                expandedShifts.add(String(res.lastCode || sid));
+                closeForm();
+                loadShifts();
+                loadDashboardCount();
+            } else { toast(res.message || 'Save failed'); }
+        },
+        error: function (xhr) { toast('Failed to save: ' + (xhr.responseText || xhr.statusText)); }
+    });
+}
+
+function del(id) {
+    const s = shifts.find(x => String(x.id) === String(id));
+    const shiftTitle = s && s.name ? `${s.name} (Shift ID: ${id})` : `Shift ${id}`;
+    openDeleteModal('Delete Shift Confirmation', `Are you sure to delete ${shiftTitle}?`, 'This will permanently delete the master shift and all of its associated timing schedules.', function () {
+        const token = q('input[name="__RequestVerificationToken"]')?.value || '';
+        jQuery.ajax({
+            url: '/HRMATDShifts/Delete',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify([id]),
+            headers: token ? { 'RequestVerificationToken': token } : {},
+            success: function (res) {
+                if (res.isSuccess) { toast(res.message || 'Shift deleted successfully'); loadShifts(); loadDashboardCount(); }
+                else { toast(res.message || 'Delete failed'); }
+            },
+            error: function (xhr) { toast('Failed to delete: ' + (xhr.responseText || xhr.statusText)); }
+        });
+    });
+}
+
+function toast(m) {
+    const t = q('#toast');
+    if (!t) return;
+    t.textContent = m;
+    t.style.display = 'block';
+    clearTimeout(t.h);
+    t.h = setTimeout(() => t.style.display = 'none', 3000);
+}
+
+window.openForm = openForm;
+window.closeForm = closeForm;
+window.save = save;
+window.del = del;
+window.resetF = resetF;
+window.kf = kf;
+window.gp = gp;
+
+function initPage() {
+    // Populate dropdowns using target project's custom-select-2.js
+    populateSelectOptions('type', DB_DATA.shiftType || [], []);
+    populateSelectOptions('otRule', DB_DATA.otRule || [], []);
+    populateSelectOptions('fCo', ALL_OPT.company, []);
+    populateSelectOptions('fBr', ALL_OPT.branch, []);
+    populateSelectOptions('fDp', ALL_OPT.dept, []);
+    populateSelectOptions('fEmp', ALL_OPT.emp, []);
+    populateSelectOptions('ms_company', ALL_OPT.company, []);
+    populateSelectOptions('ms_branch', ALL_OPT.branch, []);
+    populateSelectOptions('ms_dept', ALL_OPT.dept, []);
+    populateSelectOptions('ms_emp', ALL_OPT.emp, []);
+
+    if (typeof window.initCustomDropdowns === 'function') {
+        window.initCustomDropdowns(document, true);
+    }
+
+    // Bind change events for Top Filter Bar
+    jQuery('#fType, #fSt').on('change', function () { page = 1; render(); });
+    jQuery('#fCo').on('change', function () { applyTopFilterCascade('fCo'); });
+    jQuery('#fBr').on('change', function () { applyTopFilterCascade('fBr'); });
+    jQuery('#fDp').on('change', function () { applyTopFilterCascade('fDp'); });
+    jQuery('#fEmp').on('change', function () { applyTopFilterCascade('fEmp'); });
+
+    // Bind change events for Detail Modal cascading dropdowns
+    jQuery('#ms_company').on('change', function () { applyDetailCascade('company', false); });
+    jQuery('#ms_branch').on('change', function () { applyDetailCascade('branch', false); });
+    jQuery('#ms_dept').on('change', function () { applyDetailCascade('dept', false); });
+    jQuery('#ms_emp').on('change', function () { applyDetailCascade('emp', false); });
+
+    // Build 12-hour time pickers
+    ['start', 'end', 'late', 'absent', 'bf', 'bt', 'early'].forEach(k => buildTP(tpEl(k)));
+
+    // Init target project's custom datepicker
+    initEffDatePicker();
+
+    renderSortHeaders();
+
+    const floatingPop = q('#applFloatingPopover');
+    if (floatingPop) {
+        floatingPop.onmouseenter = () => clearTimeout(applPopTimeout);
+        floatingPop.onmouseleave = hideApplPopover;
+    }
+
+    loadShifts();
+    loadDashboardCount();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPage);
+} else {
+    initPage();
+}
+</script>
+<script src="~/js/pages/HrmAtdShiftsReport.js" asp-append-version="true"></script>
+<script src="~/js/pages/hrmAtdShiftKeyboard.js" asp-append-version="true"></script>
+}
+
