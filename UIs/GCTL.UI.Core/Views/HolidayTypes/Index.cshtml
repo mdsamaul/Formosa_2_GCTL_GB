@@ -1,0 +1,67 @@
+@model GCTL.UI.Core.ViewModels.HolidayTypes.HRMDefHolidayTypePageViewModel
+
+@{
+    var isModal = string.Equals(Context.Request.Query["isModal"], "true", StringComparison.OrdinalIgnoreCase);
+    Model.PageTitle = ViewBag.Title;
+    ViewBag.Title = "Holiday Type";
+    Model.Breadcrumb = "Holiday Type";
+}
+
+@if (!isModal)
+{
+    <partial name="_PageHeader" model="Model" />
+}
+
+<section class="content consistent-look">
+    <div class="container-fluid">
+        <div class="row g-2">
+            <div class="col-md-6">
+                <div class="card rounded shadow-sm">
+                    <div class="card-header p-0">
+                        <partial name="~/Views/Shared/_Toolbars.cshtml" model='new ToobarModel() { Title = Model.Breadcrumb, SaveBtnClass = "js-HolidayTypes-save", DeleteBtnClass = "js-HolidayTypes-delete-confirm", ClearBtnClass = "js-HolidayTypes-clear", ShowPrint = false, ShowFavorite = false }' />
+                    </div>
+                    <div class="card-body px-3 py-2">
+                        <form asp-action="Setup" method="post" id="HolidayTypes-form" asp-controller="HolidayTypes">
+                            <partial name="_Setup" model="Model.Setup" />
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card rounded shadow-sm">
+                    <div class="card-body p-2 pt-3">
+                        <div class="js-HolidayTypes-grid-container">
+                            @await Html.PartialAsync("_Grid", Model.HRMHolidayTypesList)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (!isModal)
+        {
+            <partial name="_BottomNavigation" />
+        }
+    </div>
+</section>
+
+<partial name="DeleteModal" />
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script src="~/js/pages/manualAttendanceKeyboard.js" asp-append-version="true"></script>
+    <script src="~/js/pages/holidayTypes.js" asp-append-version="true"></script>
+    <script type="text/javascript">
+        var options = {
+            baseUrl: '@Url.Action("", "HolidayTypes")'
+        };
+        options.load = () => {
+        };
+
+        $.holidayTypes(options);
+    </script>
+}
+

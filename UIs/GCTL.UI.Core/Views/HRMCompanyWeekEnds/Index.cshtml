@@ -49,8 +49,10 @@
                     Columns = new()
                     {
                         new() { Data = "companyWeekEndCode", Header = "ID", Width = "10%", IsEditLink = true, EditSelectorClass = "js-companyWeekEnds-edit" },
-                        new() { Data = "weekend", Header = "Weekend Day(s)", Width = "45%"},
-                        new() { Data = "effectiveDate", Header = "Effective Date", Width = "42%", RenderFn="formatDate"}
+                        new() { Data = "companyName", Header = "Company", Width = "25%" },
+                        new() { Data = "branchName", Header = "Branch", Width = "20%" },
+                        new() { Data = "weekend", Header = "Weekend Day(s)", Width = "25%"},
+                        new() { Data = "effectiveDate", Header = "Effective Date", Width = "17%", RenderFn="formatDate"}
                     }
                 })
             </div>
@@ -64,6 +66,7 @@
 <partial name="DeleteModal" />
 
 @section Scripts {
+    <script src="~/js/pages/manualAttendanceKeyboard.js" asp-append-version="true"></script>
     <script src="~/js/pages/companyWeekEnds.js" asp-append-version="true"></script>
     <script>
         $(document).ready(function () {

@@ -248,6 +248,12 @@ namespace GCTL.Framework.Extensions
 
             services.AddScoped<IMenuTabService, MenuTabService>();
             services.AddScoped<GCTL.Service.HrmAtdShifts.IHrmAtdShiftService, GCTL.Service.HrmAtdShifts.HrmAtdShiftService>();
+            services.AddScoped<GCTL.Service.ManualAttendances.IManualAttendanceService, GCTL.Service.ManualAttendances.ManualAttendanceService>();
+            services.AddScoped<GCTL.Service.ManualAttendanceBulks.IManualAttendanceBulkService, GCTL.Service.ManualAttendanceBulks.ManualAttendanceBulkService>();
+            services.AddScoped<GCTL.Service.HRMATDAttendanceTypes.IHRMATDAttendanceTypeService, GCTL.Service.HRMATDAttendanceTypes.HRMATDAttendanceTypeService>();
+            services.AddScoped<GCTL.Service.HRMAttWorkingDayDeclarations.IHRMAttWorkingDayDeclarationService, GCTL.Service.HRMAttWorkingDayDeclarations.HRMAttWorkingDayDeclarationService>();
+            services.AddScoped<GCTL.Service.HrmAtdHolidays.IHrmAtdHolidayService, GCTL.Service.HrmAtdHolidays.HrmAtdHolidayService>();
+            services.AddScoped<GCTL.Service.HolidayTypes.IHrmDefHolidayTypeService, GCTL.Service.HolidayTypes.HrmDefHolidayTypeService>();
 
             //services.AddScoped<IJobService, JobService>();
             services.AddScoped<IBillService, BillService>();

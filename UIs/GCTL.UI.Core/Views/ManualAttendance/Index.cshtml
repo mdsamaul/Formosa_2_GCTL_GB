@@ -1,0 +1,52 @@
+﻿@model GCTL.UI.Core.ViewModels.ManualAttendance.ManualAttendancePageViewModel
+@{
+    ViewBag.Title = "Manual Attendance List";
+    Model.PageTitle = ViewBag.Title;
+    Model.Breadcrumb = "Manual Attendance List";
+}
+
+<partial name="_PageHeader" model="Model" />
+
+<section class="content consistent-look">
+    <div class="">
+        <div class="row g-2">
+            <div class="col-md-12">
+                <div class="card rounded shadow-sm">
+                    <div class="card-header p-0">
+                        <partial name="~/Views/Shared/_Toolbars.cshtml" model='new ToobarModel() { Title = Model.Breadcrumb, SaveBtnClass = "js-manualAttendance-save", DeleteBtnClass = "js-manualAttendance-delete-confirm", ClearBtnClass = "js-manualAttendance-clear", ShowPrint = false, ShowFavorite = false }' />
+                    </div>
+                    <div class="card-body px-3 py-2">
+                        <partial name="Setup" model="Model.Setup" />
+                    </div>
+
+                    <div class="js-manualAttendance-grid-container px-3 pb-3">
+                        @await Html.PartialAsync("_Grid", Model.ListTableData)
+                    </div>
+                </div>
+            </div>
+        </div>
+        <partial name="_BottomNavigation" />
+    </div>
+</section>
+
+<partial name="DeleteModal" />
+<partial name="QuickAddModal" />
+<partial name="_AttendanceTypeQuickModal" />
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script src="~/js/pages/shiftTimePicker.js" asp-append-version="true"></script>
+    <script src="~/js/pages/manualAttendanceKeyboard.js" asp-append-version="true"></script>
+    <script src="~/js/pages/attendanceTypeQuickModal.js" asp-append-version="true"></script>
+    <script src="~/js/pages/manualAttendance.js"></script>
+    <script type="text/javascript">
+        var options = {
+            baseUrl: '@Url.Action("", "manualAttendance")'
+        };
+        options.load = () => {
+        };
+
+        $.manualAttendance(options);
+    </script>
+}

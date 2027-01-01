@@ -13,11 +13,15 @@ namespace GCTL.Service.HRMCompanyWeekEnds
         private const string ColumnName = "CompanyWeekEndCode";
         private readonly IRepository<HrmAtdCompanyWeekEnd> hRmComapnyWeekEndRepository;
         private readonly IRepository<CoreAccessCode> accessCodeRepository;
+        private readonly IRepository<CoreCompany> companyRepository;
+        private readonly IRepository<CoreBranch> branchRepository;
         private readonly IDeleteHistoryService deleteHistoryService;
 
         public HRMCompanyWeekEndService(
             IRepository<HrmAtdCompanyWeekEnd> hRmComapnyWeekEndRepository,
             IRepository<CoreAccessCode> accessCodeRepository,
+            IRepository<CoreCompany> companyRepository,
+            IRepository<CoreBranch> branchRepository,
             IDeleteHistoryService deleteHistoryService
             
         )
@@ -25,6 +29,8 @@ namespace GCTL.Service.HRMCompanyWeekEnds
         {
             this.hRmComapnyWeekEndRepository = hRmComapnyWeekEndRepository;
             this.accessCodeRepository = accessCodeRepository;
+            this.companyRepository = companyRepository;
+            this.branchRepository = branchRepository;
             this.deleteHistoryService = deleteHistoryService;
         }
 
@@ -40,6 +46,8 @@ namespace GCTL.Service.HRMCompanyWeekEnds
             {
                 AutoId = entity.AutoId, //id
                 CompanyWeekEndCode = entity.CompanyWeekEndCode,
+                CompanyCode = entity.CompanyCode,
+                BranchCode = entity.BranchCode,
                 Weekend = entity.Weekend?.Split(',').ToList() ?? new List<string>(),
                 EffectiveDate = entity.EffectiveDate,
                 Ldate = entity.Ldate,
@@ -53,10 +61,17 @@ namespace GCTL.Service.HRMCompanyWeekEnds
         public async Task<List<HRMCompanyWeekEndSetupViewModel>> GetAllAsync()
         {
             var entity = await hRmComapnyWeekEndRepository.GetAllAsync();
+            var companies = companyRepository.All().ToDictionary(c => c.CompanyCode, c => c.CompanyName);
+            var branches = branchRepository.All().ToDictionary(b => b.BranchCode, b => b.BranchName);
+
             return entity.Select(entityVM => new HRMCompanyWeekEndSetupViewModel
             {
                 AutoId = entityVM.AutoId,
                 CompanyWeekEndCode = entityVM.CompanyWeekEndCode,
+                CompanyCode = entityVM.CompanyCode,
+                CompanyName = !string.IsNullOrEmpty(entityVM.CompanyCode) && companies.TryGetValue(entityVM.CompanyCode, out var cName) ? cName : string.Empty,
+                BranchCode = entityVM.BranchCode,
+                BranchName = !string.IsNullOrEmpty(entityVM.BranchCode) && branches.TryGetValue(entityVM.BranchCode, out var bName) ? bName : string.Empty,
                 EffectiveDate = entityVM.EffectiveDate,
                 Weekend = entityVM.Weekend?.Split(',').ToList() ?? new List<string>(),
                 Ldate = entityVM.Ldate,
@@ -76,6 +91,8 @@ namespace GCTL.Service.HRMCompanyWeekEnds
 
                 HrmAtdCompanyWeekEnd entity = new HrmAtdCompanyWeekEnd();
                 entity.CompanyWeekEndCode = await GenerateNextCode();
+                entity.CompanyCode = entityVM.CompanyCode;
+                entity.BranchCode = entityVM.BranchCode;
                 entity.Weekend = string.Join(",", entityVM.Weekend);
                 entity.Luser = entityVM.Luser ?? string.Empty;
                 entity.Lip = entityVM.Lip ?? string.Empty;
@@ -108,6 +125,8 @@ namespace GCTL.Service.HRMCompanyWeekEnds
                     return false;
                 }
                 entity.CompanyWeekEndCode = entityVM.CompanyWeekEndCode;
+                entity.CompanyCode = entityVM.CompanyCode;
+                entity.BranchCode = entityVM.BranchCode;
                 entity.Weekend = string.Join(",", entityVM.Weekend);
                 entity.Luser = entityVM.Luser ?? string.Empty;
                 entity.Lip = entityVM.Lip ?? string.Empty;

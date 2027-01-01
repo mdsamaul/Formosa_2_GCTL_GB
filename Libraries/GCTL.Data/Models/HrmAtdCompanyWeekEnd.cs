@@ -11,6 +11,10 @@ public partial class HrmAtdCompanyWeekEnd
 
     public string CompanyWeekEndCode { get; set; }
 
+    public string CompanyCode { get; set; }
+
+    public string BranchCode { get; set; }
+
     public string Weekend { get; set; }
 
     public DateTime EffectiveDate { get; set; }

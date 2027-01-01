@@ -1,7 +1,9 @@
+using GCTL.Core.Data;
 using GCTL.Core.Helpers;
 using GCTL.Core.ViewModels.DeleteHistories;
 using GCTL.Core.ViewModels.Departments;
 using GCTL.Core.ViewModels.HRMCompanyWeekEnds;
+using GCTL.Data.Models;
 using GCTL.Service.Common;
 using GCTL.Service.Departments;
 using GCTL.Service.HRMCompanyWeekEnds;
@@ -20,12 +22,45 @@ namespace GCTL.UI.Core.Controllers
         private readonly IHRMCompanyWeekEndService hrmAtdComapanyWeekendService;
         private readonly ICommonService commonService;
         private readonly ICompositeViewEngine viewEngine;
-        public HRMCompanyWeekEndsController(IHRMCompanyWeekEndService hrmAtdComapanyWeekendService, ICommonService commonService, ICompositeViewEngine viewEngine)
+        private readonly IRepository<CoreCompany> companyRepository;
+        private readonly IRepository<CoreBranch> branchRepository;
+
+        public HRMCompanyWeekEndsController(
+            IHRMCompanyWeekEndService hrmAtdComapanyWeekendService,
+            ICommonService commonService,
+            ICompositeViewEngine viewEngine,
+            IRepository<CoreCompany> companyRepository,
+            IRepository<CoreBranch> branchRepository)
         {
             this.hrmAtdComapanyWeekendService = hrmAtdComapanyWeekendService;
             this.commonService = commonService;
             this.viewEngine = viewEngine;
+            this.companyRepository = companyRepository;
+            this.branchRepository = branchRepository;
+        }
 
+        private void PopulateDropdowns(HRMCompanyWeekEndSetupViewModel setup)
+        {
+            var companies = companyRepository.All().ToList();
+            if (string.IsNullOrEmpty(setup.CompanyCode) && companies.Count == 1)
+            {
+                setup.CompanyCode = companies[0].CompanyCode;
+            }
+            ViewBag.CompanyDD = new SelectList(companies, "CompanyCode", "CompanyName", setup.CompanyCode);
+
+            var branches = string.IsNullOrEmpty(setup.CompanyCode)
+                ? branchRepository.All().ToList()
+                : branchRepository.All().Where(b => b.CompanyCode == setup.CompanyCode).ToList();
+            ViewBag.BranchDD = new SelectList(branches, "BranchCode", "BranchName", setup.BranchCode);
+        }
+
+        [HttpGet]
+        public IActionResult GetBranchesByCompany(string? companyCode)
+        {
+            var branches = string.IsNullOrEmpty(companyCode)
+                ? branchRepository.All().Select(b => new { code = b.BranchCode, name = b.BranchName }).ToList()
+                : branchRepository.All().Where(b => b.CompanyCode == companyCode).Select(b => new { code = b.BranchCode, name = b.BranchName }).ToList();
+            return Json(branches);
         }
 
         #region Index
@@ -35,7 +70,7 @@ namespace GCTL.UI.Core.Controllers
             var hasPermission = await hrmAtdComapanyWeekendService.PagePermissionAsync(LoginInfo.AccessCode);
             if (!hasPermission)
             {
-                return RedirectToAction("Login", "Accounts");
+                return RedirectToAction("AccessDenied", "Account", new { returnUrl = Url.Action(nameof(Index)) });
             }
 
             var model = new HRMCompanyWeekEndPageViewModel
@@ -103,6 +138,7 @@ namespace GCTL.UI.Core.Controllers
                         CompanyWeekEndCode = await hrmAtdComapanyWeekendService.GenerateNextCode()
                     };
                 }
+                PopulateDropdowns(model.Setup);
             }
             catch (Exception ex)
             {
@@ -141,6 +177,8 @@ namespace GCTL.UI.Core.Controllers
             {
                 model.CompanyWeekEndCode = await hrmAtdComapanyWeekendService.GenerateNextCode();
             }
+
+            PopulateDropdowns(model);
 
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
             {

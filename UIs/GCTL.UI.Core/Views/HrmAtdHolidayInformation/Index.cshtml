@@ -1,0 +1,78 @@
+@model GCTL.UI.Core.ViewModels.HrmAtdHolidays.HrmAtdHolidayPageViewModel
+
+@{
+    Model.PageTitle = ViewBag.Title;
+    ViewBag.Title = "Holiday Information";
+    Model.Breadcrumb = "Holiday Information";
+}
+
+<partial name="_PageHeader" model="Model" />
+
+<section class="content consistent-look">
+    <div class="container-fluid">
+        <div class="row g-2">
+            <div class="col-md-6">
+                <div class="card rounded shadow-sm">
+                    <div class="card-header p-0">
+                        <partial name="~/Views/Shared/_Toolbars.cshtml" model='new ToobarModel() { Title = Model.Breadcrumb, SaveBtnClass = "js-HrmHolidayInformation-save", DeleteBtnClass = "js-HrmHolidayInformation-delete-confirm", ClearBtnClass = "js-HrmHolidayInformation-clear", ShowPrint = false, ShowFavorite = false }' />
+                    </div>
+                    <div class="card-body px-3 py-2">
+                        <form asp-action="Setup" method="post" id="HrmHolidayInformation-form" asp-controller="HrmAtdHolidayInformation">
+                            <partial name="_Setup" model="Model.Setup" />
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card rounded shadow-sm">
+                    <div class="card-body p-2 pt-3">
+                        <div class="js-HrmHolidayInformation-grid-container">
+                            @await Html.PartialAsync("_Grid", Model.HrmAdtHolidayList)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <partial name="_BottomNavigation" />
+    </div>
+</section>
+
+<partial name="DeleteModal" />
+
+<div class="modal fade" id="holidayTypeQuickModal" tabindex="-1" aria-labelledby="holidayTypeQuickModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-centered" style="max-width: 92vw;">
+        <div class="modal-content shadow border-0">
+            <div class="modal-header py-2 bg-primary text-white">
+                <h6 class="modal-title mb-0" id="holidayTypeQuickModalLabel">
+                    <i class="fas fa-umbrella-beach me-1"></i> Holiday Type Setup
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0" style="height: 80vh;">
+                <iframe id="holidayTypeQuickModalFrame"
+                        src="about:blank"
+                        style="width: 100%; height: 100%; border: 0; display: block;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script src="~/js/pages/manualAttendanceKeyboard.js" asp-append-version="true"></script>
+    <script src="~/js/pages/holidayTypeQuickModal.js" asp-append-version="true"></script>
+    <script src="~/js/pages/hrmAdtHoliday.js" asp-append-version="true"></script>
+    <script type="text/javascript">
+        var options = {
+            baseUrl: '@Url.Action("", "HrmAtdHolidayInformation")'
+        };
+        options.load = () => {
+        };
+
+        $.hrmAdtHoliday(options);
+    </script>
+}

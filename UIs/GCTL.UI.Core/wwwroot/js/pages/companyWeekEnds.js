@@ -51,7 +51,7 @@
                 // Save button click event
                 $("body").on('click', settings.saveSelector, function ()
                 {
-                    validation();
+                    if (!validation()) return;
                     $(settings.formSelector).submit();
                 });
 
@@ -102,6 +102,12 @@
                         $(settings.saveSelector).html('<i class="fas fa-edit"></i> Update');
                         $(settings.formSelector).attr('action', testSave);
                         $(settings.deleteSelector).data('id', id);
+
+                        if (typeof window.reinitCustomDropdownById === 'function') {
+                            window.reinitCustomDropdownById('CompanyCode');
+                            window.reinitCustomDropdownById('BranchCode');
+                            window.reinitCustomDropdownById('Weekend');
+                        }
 
                         // Extract EffectiveDate value from incoming form and reinitialize custom datepicker
                         var rawDate = $(settings.formSelector).find('#EffectiveDate').val();
@@ -249,8 +255,23 @@
                 $('#Id').val('');
                 $('#AutoId').val('');
                 $('#CompanyWeekEndCode').val('');
-                $('#CompanyWeekEndCode').val('');
-                $('input[name="Weekend"]').prop('checked', false); 
+                var $companyOpts = $('#CompanyCode option[value!=""]');
+                if ($companyOpts.length === 1) {
+                    var defaultCompanyCode = $companyOpts.first().val();
+                    var defaultCompanyName = $companyOpts.first().text();
+                    $('#CompanyCode').val(defaultCompanyCode);
+                    if (typeof window.setCustomDropdownValue === 'function') {
+                        window.setCustomDropdownValue('CompanyCode', defaultCompanyCode, defaultCompanyName);
+                    }
+                } else if (typeof window.clearCustomDropdownById === 'function') {
+                    window.clearCustomDropdownById('CompanyCode');
+                }
+                if (typeof window.clearCustomDropdownById === 'function') {
+                    window.clearCustomDropdownById('BranchCode');
+                    window.clearCustomDropdownById('Weekend');
+                } else {
+                    $('#Weekend').val([]).trigger('change');
+                }
                 $('#EffectiveDate').val('');
                 $('#LdateModifyHide').hide();
                 $(settings.saveSelector).html('<i class="fas fa-save"></i> Save');
@@ -266,10 +287,33 @@
                 ResetForm();
             });
 
+            // Filter Branch when Company changes
+            $(document).on('change', '#CompanyCode', function () {
+                var companyCode = $(this).val() || '';
+                var url = baseControllerNameUrl + '/GetBranchesByCompany?companyCode=' + encodeURIComponent(companyCode);
+                if (typeof window.resolveUrl === 'function') {
+                    url = window.resolveUrl(url);
+                }
+                $.get(url, function (branches) {
+                    var $branch = $('#BranchCode');
+                    if (!$branch.length) return;
+                    $branch.empty().append('<option value=""></option>');
+                    if (Array.isArray(branches)) {
+                        $.each(branches, function (_, item) {
+                            $branch.append($('<option>', { value: item.code, text: item.name }));
+                        });
+                    }
+                    if (typeof window.reinitCustomDropdownById === 'function') {
+                        window.reinitCustomDropdownById('BranchCode');
+                    }
+                });
+            });
+
             // Validation function
             function validation()
             {
-                var weekendSelected = $("input[name='Weekend']:checked").length > 0;
+                var weekendVal = $('#Weekend').val();
+                var weekendSelected = Array.isArray(weekendVal) ? weekendVal.length > 0 : !!weekendVal;
                 var wefdate = $('#EffectiveDate').val();
 
                 if (!weekendSelected)

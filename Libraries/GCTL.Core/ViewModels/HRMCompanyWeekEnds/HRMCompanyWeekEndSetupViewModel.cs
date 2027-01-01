@@ -11,6 +11,10 @@ namespace GCTL.Core.ViewModels.HRMCompanyWeekEnds
     {
         public decimal? AutoId { get; set; }
         public string? CompanyWeekEndCode { get; set; }
+        public string? CompanyCode { get; set; }
+        public string? CompanyName { get; set; }
+        public string? BranchCode { get; set; }
+        public string? BranchName { get; set; }
         [Required]
         public List<string> Weekend { get; set; } = new List<string>();
         [Required]

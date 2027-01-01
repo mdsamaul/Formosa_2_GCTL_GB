@@ -4,11 +4,8 @@
 
 <style>
     .checkbox-container {
-       /*  border: 2px solid #007bff;
-        border-radius: 5px;  */
-       padding-left:100px;
+        padding-left: 0;
     }
-
 </style>
 <div style="padding-top: 10px;padding-left:15px;">
     <div class="row">
@@ -31,67 +28,44 @@
 
     <div class="form-group row">
         <div class="col-lg-6">
-     <label  asp-for="CompanyWeekEndCode">Weekend Id </label>
-   <input asp-for="CompanyWeekEndCode" type="text" class="form-control form-control-sm js-CompanyWeekEndCode-code" readonly="readonly" />
+            <label asp-for="CompanyCode">Company</label>
+            <select asp-for="CompanyCode" class="form-select form-select-sm custom-select-single" data-placeholder="Select Company" asp-items="@ViewBag.CompanyDD as SelectList">
+                <option value=""></option>
+            </select>
         </div>
         <div class="col-lg-6">
+            <label asp-for="BranchCode">Branch</label>
+            <select asp-for="BranchCode" class="form-select form-select-sm custom-select-single" data-placeholder="Select Branch" asp-items="@ViewBag.BranchDD as SelectList">
+                <option value=""></option>
+            </select>
         </div>
     </div>
-
-
-
-    <div class="col-md-6">
-        <label asp-for="Weekend" class="control-label">Weekend Day(s) <span style="color: red">*</span></label>
-        <div class="input-wrapper checkbox-container">
-            <div class="form-group col-md-6" tabindex="1">
-                <div class="form-check">
-                    <input type="checkbox" name="Weekend" value="Friday" class="form-check-input" id="friday"
-                    @(Model.Weekend.Contains("Friday") == true ? "checked" : "") required>
-                    <label class="form-check-label" for="friday">Friday</label>
-                </div>
-                <div class="form-check">
-                    <input type="checkbox" name="Weekend" value="Saturday" class="form-check-input" id="saturday"
-                    @(Model.Weekend.Contains("Saturday") == true ? "checked" : "")>
-                    <label class="form-check-label" for="saturday">Saturday</label>
-                </div>
-                <div class="form-check">
-                    <input type="checkbox" name="Weekend" value="Sunday" class="form-check-input" id="sunday"
-                    @(Model.Weekend.Contains("Sunday") == true ? "checked" : "")>
-                    <label class="form-check-label" for="sunday">Sunday</label>
-                </div>
-                <div class="form-check">
-                    <input type="checkbox" name="Weekend" value="Monday" class="form-check-input" id="monday"
-                    @(Model.Weekend.Contains("Monday") == true ? "checked" : "")>
-                    <label class="form-check-label" for="monday">Monday</label>
-                </div>
-                <div class="form-check">
-                    <input type="checkbox" name="Weekend" value="Tuesday" class="form-check-input" id="tuesday"
-                    @(Model.Weekend.Contains("Tuesday") == true ? "checked" : "")>
-                    <label class="form-check-label" for="tuesday">Tuesday</label>
-                </div>
-                <div class="form-check">
-                    <input type="checkbox" name="Weekend" value="Wednesday" class="form-check-input" id="wednesday"
-                    @(Model.Weekend.Contains("Wednesday") == true ? "checked" : "")>
-                    <label class="form-check-label" for="wednesday">Wednesday</label>
-                </div>
-                <div class="form-check">
-                    <input type="checkbox" name="Weekend" value="Thursday" class="form-check-input" id="thursday"
-                    @(Model.Weekend.Contains("Thursday") == true ? "checked" : "")>
-                    <label class="form-check-label" for="thursday">Thursday</label>
-                </div>
-            </div>
-        </div>
-    </div>
-
 
     <div class="form-group row">
         <div class="col-lg-6">
-          
+            <label asp-for="CompanyWeekEndCode">Weekend Id </label>
+            <input asp-for="CompanyWeekEndCode" type="text" class="form-control form-control-sm js-CompanyWeekEndCode-code" readonly="readonly" />
+        </div>
+        <div class="col-lg-6">
             <label asp-for="EffectiveDate">Effective Date <span style="color:red;">*</span></label>
             <input type="text" id="EffectiveDate" asp-for="EffectiveDate" class="form-control form-control-sm custom-datepicker" required tabindex="7" />
-
         </div>
+    </div>
 
+    <div class="form-group row">
+        <div class="col-lg-6">
+            <label asp-for="Weekend" class="control-label">Weekend Day(s) <span style="color: red">*</span></label>
+            <select id="Weekend" name="Weekend" class="form-select form-select-sm custom-select-multi" multiple="multiple" data-placeholder="Select Weekend Day(s)" tabindex="1">
+                @{
+                    var weekDays = new[] { "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday" };
+                    foreach (var day in weekDays)
+                    {
+                        var isSelected = Model.Weekend != null && Model.Weekend.Contains(day);
+                        <option value="@day" selected="@(isSelected ? "selected" : null)">@day</option>
+                    }
+                }
+            </select>
+        </div>
     </div>
 
     @if (Model.AutoId > 0)

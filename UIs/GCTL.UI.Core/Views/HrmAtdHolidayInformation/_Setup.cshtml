@@ -1,0 +1,69 @@
+@model GCTL.Core.ViewModels.HrmAtdHolidays.HrmAtdHolidaySetupViewModel
+
+<div class="py-2">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="Ldate" />
+    <input type="hidden" asp-for="ModifyDate" />
+    <input type="hidden" id="HolydayInfoAutoId" asp-for="AutoId" />
+    <input type="hidden" asp-for="HolidayCode" class="js-HolidayCode-code" />
+
+    <div class="form-group row mb-2">
+        <div class="col-lg-6">
+            <label asp-for="HolidayName">Holiday Name <span style="color:red">*</span></label>
+            <input asp-for="HolidayName" type="text" placeholder="Enter Holiday Name" class="form-control form-control-sm js-HrmHolidayInformation-check-duplicateName" autofocus tabindex="1" />
+        </div>
+
+        <div class="col-lg-6">
+            <label asp-for="HolidayTypeCode">Holiday Type <span style="color:red">*</span></label>
+            <div class="position-relative" style="padding-right: 34px;">
+                <select asp-for="HolidayTypeCode" id="HolidayTypeCodeDropDown" class="form-select form-select-sm custom-select-single js-HolidayTypeCode"
+                        asp-items="@ViewBag.HolidayTypeCodeDD as SelectList"
+                        data-placeholder="--Select Holiday Type--" tabindex="2">
+                    <option value=""></option>
+                </select>
+                <button type="button" class="btn btn-outline-primary btn-sm js-open-holiday-type-modal" title="Add Holiday Type" style="position: absolute; right: 0; top: 1px; padding: 2px 7px; font-size: 12px; z-index: 2;">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group row mb-2">
+        <div class="col-lg-6">
+            <label asp-for="FromDate">From <span style="color:red;">*</span></label>
+            <input type="text" id="FromDate" asp-for="FromDate" class="form-control form-control-sm custom-datepicker" placeholder="dd/MM/yyyy" required tabindex="3" />
+        </div>
+
+        <div class="col-lg-6">
+            <label asp-for="ToDate">To <span style="color:red;">*</span></label>
+            <input type="text" id="ToDate" asp-for="ToDate" class="form-control form-control-sm custom-datepicker" placeholder="dd/MM/yyyy" required tabindex="4" />
+        </div>
+    </div>
+
+    <div class="form-group row mb-2">
+        <div class="col-lg-6">
+            <label asp-for="NoOfDays">No. of Day</label>
+            <input type="number" id="NoOfDays" asp-for="NoOfDays" class="form-control form-control-sm" readonly="readonly" tabindex="5" />
+        </div>
+    </div>
+
+    @if (Model.AutoId > 0)
+    {
+        <hr class="my-2" />
+        <div class="row" id="LdateModifyHide">
+            <div class="col-md-6 text-center">
+                @if (Model.Ldate.HasValue)
+                {
+                    <label class="col-form-label-sm">Creation Date: @Model.Ldate?.ToString("dd/MM/yyyy")</label>
+                }
+            </div>
+            <div class="col-md-6 text-center">
+                @if (Model.ModifyDate.HasValue)
+                {
+                    <label class="col-form-label-sm">Last Update Date: @Model.ModifyDate?.ToString("dd/MM/yyyy")</label>
+                }
+            </div>
+        </div>
+    }
+</div>

@@ -15,30 +15,50 @@ namespace GCTL.Core.Helpers
             return date.Year > 1900 ? date.ToString(ApplicationConstants.DateTimeFormat) : string.Empty;
         }
 
+        private static readonly string[] AcceptedDateFormats = new[]
+        {
+            ApplicationConstants.DateFormat,
+            "yyyy-MM-dd",
+            "dd/MM/yyyy",
+            "dd-MM-yyyy",
+            "MM/dd/yyyy",
+            "yyyy/MM/dd",
+            "yyyy-MM-ddTHH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss"
+        };
+
+        private static DateTime ParseFlexibleDate(string date)
+        {
+            var trimmed = date.Trim();
+            if (DateTime.TryParseExact(trimmed, AcceptedDateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+                return parsed;
+            if (DateTime.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed))
+                return parsed;
+            return DateTime.ParseExact(trimmed, ApplicationConstants.DateFormat, CultureInfo.InvariantCulture);
+        }
+
         public static DateTime ToDate(this string date)
         {
-            if (!string.IsNullOrEmpty(date))
-                return DateTime.ParseExact(date, ApplicationConstants.DateFormat, CultureInfo.InvariantCulture);
+            if (!string.IsNullOrWhiteSpace(date))
+                return ParseFlexibleDate(date);
 
             return DateTime.MinValue.AddYears(1900);
         }
 
         public static DateTime? ToDateNullable(this string date)
         {
-            if (!string.IsNullOrEmpty(date))
-                return DateTime.ParseExact(date, ApplicationConstants.DateFormat, CultureInfo.InvariantCulture);
+            if (!string.IsNullOrWhiteSpace(date))
+                return ParseFlexibleDate(date);
 
             return null;
         }
 
         public static DateTime ToFullDate(this string date)
         {
-            DateTime dateTime = DateTime.MinValue;
-            if (!string.IsNullOrEmpty(date))
+            if (!string.IsNullOrWhiteSpace(date))
             {
-                dateTime = DateTime.ParseExact(date, ApplicationConstants.DateFormat, CultureInfo.InvariantCulture);
-                dateTime = dateTime.AddDays(1).AddSeconds(-1);
-                return dateTime;
+                var dateTime = ParseFlexibleDate(date);
+                return dateTime.AddDays(1).AddSeconds(-1);
             }
 
             return DateTime.MinValue.AddYears(1900);

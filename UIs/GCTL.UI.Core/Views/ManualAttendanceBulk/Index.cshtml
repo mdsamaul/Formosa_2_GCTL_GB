@@ -1,0 +1,67 @@
+﻿@model GCTL.UI.Core.ViewModels.ManualAttendanceBulk.ManualAttendanceBulkPageViewModel
+@{
+    ViewBag.Title = "Manual Attendance Bulk List";
+    Model.PageTitle = ViewBag.Title;
+    Model.Breadcrumb = "Manual Attendance Bulk List";
+}
+
+<partial name="_PageHeader" model="Model" />
+
+<section class="content consistent-look">
+    <div class="">
+        <div class="row g-2">
+            <div class="col-sm-12">
+                <div class="card rounded shadow-sm">
+                    <div class="card-header p-0">
+                        <partial name="~/Views/Shared/_Toolbars.cshtml" model='new ToobarModel() { Title = Model.Breadcrumb, SaveBtnClass = "js-manualAttendanceBulk-save", DeleteBtnClass = "js-manualAttendanceBulk-delete-confirm", ClearBtnClass = "js-manualAttendanceBulk-clear", ShowPrint = false, ShowFavorite = false }' />
+                    </div>
+                    <div class="card-body px-3 py-2">
+                        <div class="row g-2 align-items-start">
+                            <div class="col-sm-8">
+                                <partial name="Setup" model="Model.Setup" />
+                            </div>
+
+                            <div class="col-sm-4">
+                                <div class="js-manualAttendanceEmployee-grid-container">
+                                    @await Html.PartialAsync("_EmployeeList", Model.ListTableData)
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mt-2">
+                            <div class="col-sm-12">
+                                <div class="js-manualAttendanceBulk-grid-container">
+                                    @await Html.PartialAsync("_Grid", Model.ListTableData)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <partial name="_BottomNavigation" />
+    </div>
+</section>
+
+<partial name="DeleteModal" />
+<partial name="QuickAddModal" />
+<partial name="_AttendanceTypeQuickModal" />
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script src="~/js/pages/shiftTimePicker.js" asp-append-version="true"></script>
+    <script src="~/js/pages/manualAttendanceKeyboard.js" asp-append-version="true"></script>
+    <script src="~/js/pages/attendanceTypeQuickModal.js" asp-append-version="true"></script>
+    <script src="~/js/pages/manualAttendanceBulk.js"></script>
+    <script type="text/javascript">
+        var options = {
+            baseUrl: '@Url.Action("", "ManualAttendanceBulk")'
+        };
+        options.load = () => {
+        };
+
+        $.manualAttendanceBulk(options);
+    </script>
+} 

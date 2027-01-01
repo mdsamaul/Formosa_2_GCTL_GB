@@ -1,0 +1,60 @@
+@model GCTL.UI.Core.ViewModels.HrmAttWorkingDayDeclarations.HrmAttWorkingDayDeclarationPageViewModel
+
+@{
+    Model.PageTitle = ViewBag.Title;
+    ViewBag.Title = "Working Day Declaration";
+    Model.Breadcrumb = "Working Day Declaration";
+}
+
+<partial name="_PageHeader" model="Model" />
+
+<section class="content consistent-look">
+    <div class="container-fluid">
+        <div class="row g-2">
+            <div class="col-md-6">
+                <div class="card rounded shadow-sm">
+                    <div class="card-header p-0">
+                        <partial name="~/Views/Shared/_Toolbars.cshtml" model='new ToobarModel() { Title = Model.Breadcrumb, SaveBtnClass = "js-HRMAttWorkingDayDeclaration-save", DeleteBtnClass = "js-HRMAttWorkingDayDeclaration-delete-confirm", ClearBtnClass = "js-HRMAttWorkingDayDeclaration-clear", ShowPrint = false, ShowFavorite = false }' />
+                    </div>
+                    <div class="card-body px-3 py-2">
+                        <form asp-action="Setup" method="post" id="HRMAttWorkingDayDeclaration-form" asp-controller="HRMAttWorkingDayDeclaration">
+                            <partial name="_Setup" model="Model.Setup" />
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card rounded shadow-sm">
+                    <div class="card-body p-2 pt-3">
+                        <div class="js-HRMAttWorkingDayDeclaration-grid-container">
+                            @await Html.PartialAsync("_Grid", Model.TableListdata)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <partial name="_BottomNavigation" />
+    </div>
+</section>
+
+<partial name="DeleteModal" />
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script src="~/js/pages/manualAttendanceKeyboard.js" asp-append-version="true"></script>
+    <script src="~/js/pages/hrmAttWorkingDayDeclaration.js" asp-append-version="true"></script>
+    <script type="text/javascript">
+        var options = {
+            baseUrl: '@Url.Action("", "HRMAttWorkingDayDeclaration")'
+        };
+        options.load = () => {
+        };
+
+        $.hrmAttWorkingDayDeclaration(options);
+    </script>
+}
+

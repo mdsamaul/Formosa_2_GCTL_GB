@@ -179,7 +179,17 @@ public partial class GCTL_ERP_DBContext : DbContext
 
     public virtual DbSet<HrmAtdCompanyWeekEnd> HrmAtdCompanyWeekEnds { get; set; }
 
+    public virtual DbSet<HrmAttWorkingDayDeclaration> HrmAttWorkingDayDeclarations { get; set; }
+
     public virtual DbSet<HrmAtdHoliday> HrmAtdHolidays { get; set; }
+
+    public virtual DbSet<HrmAtdAttendanceType> HrmAtdAttendanceTypes { get; set; }
+
+    public virtual DbSet<HrmAtdMachineData> HrmAtdMachineData { get; set; }
+
+    public virtual DbSet<HrmAtdManual> HrmAtdManuals { get; set; }
+
+    public virtual DbSet<HrmRosterScheduleEntry> HrmRosterScheduleEntries { get; set; }
 
     public virtual DbSet<HrmAtdShift> HrmAtdShifts { get; set; }
 
@@ -3863,6 +3873,8 @@ public partial class GCTL_ERP_DBContext : DbContext
             entity.ToTable("HRM_ATD_CompanyWeekEnd");
 
             entity.Property(e => e.CompanyWeekEndCode).HasMaxLength(50);
+            entity.Property(e => e.CompanyCode).HasMaxLength(50);
+            entity.Property(e => e.BranchCode).HasMaxLength(50);
             entity.Property(e => e.AutoId)
                 .ValueGeneratedOnAdd()
                 .HasColumnType("numeric(18, 0)")
@@ -3884,6 +3896,40 @@ public partial class GCTL_ERP_DBContext : DbContext
             entity.Property(e => e.Weekend)
                 .IsRequired()
                 .HasMaxLength(250);
+        });
+
+        modelBuilder.Entity<HrmAttWorkingDayDeclaration>(entity =>
+        {
+            entity.HasKey(e => e.Tc);
+
+            entity.ToTable("HRM_Att_WorkingDayDeclaration");
+
+            entity.Property(e => e.Tc)
+                .HasColumnType("numeric(18, 0)")
+                .ValueGeneratedOnAdd()
+                .HasColumnName("TC");
+            entity.Property(e => e.CompanyCode).HasMaxLength(50);
+            entity.Property(e => e.EmployeeId)
+                .HasMaxLength(50)
+                .HasColumnName("EmployeeID");
+            entity.Property(e => e.Ldate)
+                .HasColumnType("smalldatetime")
+                .HasColumnName("LDate");
+            entity.Property(e => e.Lip)
+                .HasMaxLength(50)
+                .HasColumnName("LIP");
+            entity.Property(e => e.Lmac)
+                .HasMaxLength(50)
+                .HasColumnName("LMAC");
+            entity.Property(e => e.Luser)
+                .HasMaxLength(50)
+                .HasColumnName("LUser");
+            entity.Property(e => e.ModifyDate).HasColumnType("smalldatetime");
+            entity.Property(e => e.Remarks).HasMaxLength(250);
+            entity.Property(e => e.WorkingDayCode)
+                .IsRequired()
+                .HasMaxLength(50);
+            entity.Property(e => e.WorkingDayDate).HasColumnType("datetime");
         });
 
         modelBuilder.Entity<HrmAtdHoliday>(entity =>
@@ -3924,6 +3970,89 @@ public partial class GCTL_ERP_DBContext : DbContext
             entity.HasOne(d => d.HolidayTypeCodeNavigation).WithMany(p => p.HrmAtdHolidays)
                 .HasForeignKey(d => d.HolidayTypeCode)
                 .HasConstraintName("FK__HRM_ATD_H__Holid__32CB82C6");
+        });
+
+        modelBuilder.Entity<HrmAtdAttendanceType>(entity =>
+        {
+            entity.HasKey(e => e.AutoId);
+            entity.ToTable("HRM_ATD_AttendanceType");
+            entity.Property(e => e.AutoId).ValueGeneratedOnAdd().HasColumnType("numeric(18, 0)").HasColumnName("autoId");
+            entity.Property(e => e.AttendanceTypeCode).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.AttendanceTypeName).HasMaxLength(100);
+            entity.Property(e => e.ShortName).HasMaxLength(50);
+            entity.Property(e => e.Luser).HasMaxLength(50).HasColumnName("LUser");
+            entity.Property(e => e.Ldate).HasColumnType("smalldatetime").HasColumnName("LDate");
+            entity.Property(e => e.Lip).HasMaxLength(50).HasColumnName("LIP");
+            entity.Property(e => e.Lmac).HasMaxLength(50).HasColumnName("LMAC");
+            entity.Property(e => e.ModifyDate).HasColumnType("smalldatetime");
+        });
+
+        modelBuilder.Entity<HrmAtdMachineData>(entity =>
+        {
+            entity.HasKey(e => e.AutoId);
+            entity.ToTable("HRM_ATD_MachineData");
+            entity.Property(e => e.AutoId).ValueGeneratedOnAdd().HasColumnType("numeric(18, 0)").HasColumnName("autoId");
+            entity.Property(e => e.FingerPrintId).IsRequired().HasMaxLength(50).HasColumnName("FingerPrintID");
+            entity.Property(e => e.MachineId).HasMaxLength(50).HasColumnName("MachineID");
+            entity.Property(e => e.Date).HasColumnType("datetime");
+            entity.Property(e => e.Time).HasColumnType("datetime");
+            entity.Property(e => e.Latitude).HasMaxLength(50);
+            entity.Property(e => e.Longitude).HasMaxLength(50);
+            entity.Property(e => e.Hoalr).HasMaxLength(50).HasColumnName("HOALR");
+        });
+
+        modelBuilder.Entity<HrmAtdManual>(entity =>
+        {
+            entity.HasKey(e => e.AutoId);
+            entity.ToTable("HRM_ATD_Manual");
+            entity.Property(e => e.AutoId).ValueGeneratedOnAdd().HasColumnType("numeric(18, 0)").HasColumnName("autoId");
+            entity.Property(e => e.ManualCode).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.BulkEntryId).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.AttdEntryType).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.EmployeeId).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.AttendanceTypeCode).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Date).HasColumnType("datetime");
+            entity.Property(e => e.Time).HasColumnType("datetime");
+            entity.Property(e => e.Remarks).HasMaxLength(500);
+            entity.Property(e => e.Luser).HasMaxLength(50).HasColumnName("LUser");
+            entity.Property(e => e.Ldate).HasColumnType("smalldatetime").HasColumnName("LDate");
+            entity.Property(e => e.Lip).HasMaxLength(50).HasColumnName("LIP");
+            entity.Property(e => e.Lmac).HasMaxLength(50).HasColumnName("LMAC");
+            entity.Property(e => e.ModifyDate).HasColumnType("smalldatetime");
+            entity.Property(e => e.CompanyCode).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Latitude).HasMaxLength(50);
+            entity.Property(e => e.Longitude).HasMaxLength(50);
+            entity.Property(e => e.EntryVia).HasMaxLength(50);
+            entity.Property(e => e.MonthName).HasMaxLength(50);
+            entity.Property(e => e.YearName).HasMaxLength(50);
+            entity.Property(e => e.DayName).HasMaxLength(50);
+            entity.Property(e => e.ApprovalStatus).HasMaxLength(50);
+            entity.Property(e => e.ApprovedBy).HasMaxLength(50);
+            entity.Property(e => e.ApprovalDatetime).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<HrmRosterScheduleEntry>(entity =>
+        {
+            entity.HasKey(e => e.Tc);
+            entity.ToTable("HRM_RosterScheduleEntry");
+            entity.Property(e => e.Tc).ValueGeneratedOnAdd().HasColumnType("numeric(18, 0)").HasColumnName("TC");
+            entity.Property(e => e.RosterScheduleId).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.EmployeeId).IsRequired().HasMaxLength(50).HasColumnName("EmployeeID");
+            entity.Property(e => e.Date).HasColumnType("datetime");
+            entity.Property(e => e.ShiftCode).HasMaxLength(50);
+            entity.Property(e => e.Weekend).HasMaxLength(50);
+            entity.Property(e => e.Remark).HasMaxLength(500);
+            entity.Property(e => e.Luser).HasMaxLength(50).HasColumnName("LUser");
+            entity.Property(e => e.Ldate).HasColumnType("smalldatetime").HasColumnName("LDate");
+            entity.Property(e => e.Lip).HasMaxLength(50).HasColumnName("LIP");
+            entity.Property(e => e.Lmac).HasMaxLength(50).HasColumnName("LMAC");
+            entity.Property(e => e.ModifyDate).HasColumnType("smalldatetime");
+            entity.Property(e => e.CompanyCode).HasMaxLength(50);
+            entity.Property(e => e.EmployeeIdSao).HasMaxLength(50).HasColumnName("EmployeeID_SAO");
+            entity.Property(e => e.ModifyBy).HasMaxLength(50);
+            entity.Property(e => e.ApprovalStatus).HasMaxLength(50);
+            entity.Property(e => e.ApprovedBy).HasMaxLength(50);
+            entity.Property(e => e.ApprovalDatetime).HasColumnType("datetime");
         });
 
         modelBuilder.Entity<HrmAtdShift>(entity =>
